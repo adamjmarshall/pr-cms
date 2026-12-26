@@ -7,6 +7,7 @@ use AdamMarshall\FilamentCms\Filament\Resources\Documents\DocumentResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Enquiries\EnquiryResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Forms\FormResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Forms\Schemas\EnquiryFormBlock;
+use AdamMarshall\FilamentCms\Filament\Resources\Images\ImageResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Links\LinkResource;
 use AdamMarshall\FilamentCms\Filament\Resources\NewsPosts\NewsPostResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\PageResource;
@@ -36,6 +37,11 @@ class FilamentCmsPlugin implements Plugin
     protected array $previewUsing = [];
 
     protected ?Closure $pageBlocksUsing = null;
+
+    protected bool $hasImageLibrary = false;
+
+    /** @var array<class-string<Model>> */
+    protected array $imageLibraryModels = [];
 
     protected bool $hasForms = false;
 
@@ -128,6 +134,33 @@ class FilamentCmsPlugin implements Plugin
     }
 
     /**
+     * Turns on the shared image library. Images in use can't be deleted, so list any of the
+     * website's own models that have an image picker. Pages and news posts are included already.
+     *
+     * @param  array<class-string<Model>>  $usedIn
+     */
+    public function imageLibrary(bool $condition = true, array $usedIn = []): static
+    {
+        $this->hasImageLibrary = $condition;
+        $this->imageLibraryModels = $usedIn;
+
+        return $this;
+    }
+
+    public function hasImageLibrary(): bool
+    {
+        return $this->hasImageLibrary;
+    }
+
+    /**
+     * @return array<class-string<Model>>
+     */
+    public function getImageLibraryModels(): array
+    {
+        return $this->imageLibraryModels;
+    }
+
+    /**
      * @param  class-string<Model>  $model
      */
     public function canPreview(string $model): bool
@@ -156,6 +189,10 @@ class FilamentCmsPlugin implements Plugin
         ]);
 
         $this->registerWebsiteSettings($panel);
+
+        if ($this->hasImageLibrary) {
+            $panel->resources([ImageResource::class]);
+        }
 
         $panel->authenticatedRoutes(function (): void {
             Route::get('previews/{token}', PreviewController::class)

@@ -6,6 +6,7 @@ A small website CMS for [Filament](https://filamentphp.com) v5, for any front en
 - **News posts**, which can be drafted or scheduled
 - **Documents**, uploaded and grouped by category
 - **Links**
+- **Images**, in an optional [shared library](#image-library)
 - **Enquiry forms**, for websites that turn them on
 - **Menus, site details, notices and redirects**, each for websites that turn them on
 
@@ -125,6 +126,78 @@ FilamentCmsPlugin::make()
 ```
 
 Put the view for it at `resources/views/vendor/filament-cms/blocks/opening_times.blade.php`, named after the block. The block's fields are in `$data`. If it uses Tailwind classes, add that folder as a `@source` too. A block with no view is left off the page.
+
+### Image library
+
+An optional library of images that are uploaded once and reused. Each has alt text (or is marked decorative), an optional category, caption and credit, and a focal point to keep in view when it's cropped. It's off until the website turns it on:
+
+```php
+FilamentCmsPlugin::make()
+    ->imageLibrary(usedIn: [Event::class, Station::class]),
+```
+
+Images can't be deleted while they're in use, and editors are shown where that is. `usedIn` lists the website's own models that have an image picker, so they're searched too. Pages and news posts always are. A picker in a form for any other model throws an exception, as a reminder to add it.
+
+There's no permission for the library: anyone who can manage pages or news can use it, including to delete images. Other editors don't get the picker's buttons. To change this, register the app's own policy for `AdamMarshall\FilamentCms\Models\Image` with `Gate::policy()`.
+
+The existing image uploads on pages, news posts and the image block don't use the library.
+
+#### Choosing an image
+
+`ImagePicker` is a form field for choosing an image or uploading a new one. It works in page blocks, repeaters and any other form, with the usual methods such as `required()` and `label()`:
+
+```php
+use AdamMarshall\FilamentCms\Filament\Forms\ImagePicker;
+
+ImagePicker::make('photo')->required()
+```
+
+Editors can change the alt text and caption for that one place. The value is an array, or null if there's no image:
+
+```php
+['library_image' => 12, 'alt' => null, 'caption' => 'Only used here']
+```
+
+On a model of its own, store it in a nullable `json` column with an `array` cast. Keep the value as it is, unencrypted, wherever it's stored: the library looks for `library_image` to find where images are used. If a form has no model, such as a settings page, nothing checks that its values end up in a model that's searched, so add that model to `usedIn`.
+
+Package code that offers a picker should check `FilamentCmsPlugin::get()->hasImageLibrary()` first, as it can't be used when the library is off.
+
+#### Showing an image
+
+```blade
+<x-filament-cms::image :image="$data['photo']" sizes="(min-width: 1024px) 50vw, 100vw" class="aspect-video w-full object-cover" />
+```
+
+| Attribute | Default | |
+| --- | --- | --- |
+| `image` | | What the picker saved, an image's ID or an `Image` model. Nothing is shown if it's empty or the image doesn't exist. |
+| `sizes` | `100vw` | How wide the image is on screen, so the browser can choose the best copy. Always set it for images that aren't full width. |
+| `alt` | | Replaces the alt text chosen by editors. Use `alt=""` if the same thing is said in text beside it. |
+| `figure` | `false` | Wraps the image in a `<figure>` with its caption and credit. |
+| `figure-class` | | Classes for the `<figure>`. |
+
+Anything else, such as `class`, is added to the `<img>`. Its width, height and focal point (`object-position`) are set already, so cropping only needs `object-cover` and a shape. Images load lazily, so add `loading="eager" fetchpriority="high"` to one at the top of the page.
+
+For other markup, use the same values directly:
+
+```php
+use AdamMarshall\FilamentCms\Images\SelectedImage;
+
+$photo = SelectedImage::from($event->photo); // Null if there isn't one.
+
+$photo->alt();
+$photo->caption();
+$photo->credit();
+$photo->image->url(1200); // The smallest copy at least this wide, such as for a sharing image.
+```
+
+#### Sizes and uploads
+
+JPEG, PNG and WebP images up to 10 MB and 60 megapixels can be uploaded. Smaller WebP copies are made on upload, up to 2400 pixels wide, and visitors are only sent those. This needs PHP's `gd` extension with WebP support, and `exif` for JPEGs. Without them, visitors are sent the original.
+
+- PHP's `upload_max_filesize` and `post_max_size` must allow 10 MB.
+- Very large photos need more memory while they're resized, up to about 500 MB for 60 megapixels. The limit is raised for that moment if PHP allows it.
+- Replacing an image's file changes it everywhere it's used.
 
 ### Enquiry forms
 

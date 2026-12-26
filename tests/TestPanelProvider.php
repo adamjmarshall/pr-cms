@@ -2,6 +2,7 @@
 
 namespace AdamMarshall\FilamentCms\Tests;
 
+use AdamMarshall\FilamentCms\Filament\Forms\ImagePicker;
 use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
@@ -25,7 +26,9 @@ class TestPanelProvider extends PanelProvider
                 ->forms(config('testing.forms', false))
                 ->previewPagesUsing(fn (Page $page) => view('test::page', ['page' => $page->load('children')]))
                 ->previewNewsPostsUsing(fn (NewsPost $post) => view('test::news-post', ['post' => $post]))
+                ->imageLibrary(usedIn: [Event::class])
                 ->pageBlocks(fn () => [
+                    Block::make('photo')->schema([ImagePicker::make('photo')->required()]),
                     Block::make('opening_times')->schema([TextInput::make('season')->required()]),
                 ]));
     }
