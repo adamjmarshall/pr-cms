@@ -6,6 +6,7 @@ use AdamMarshall\FilamentCms\Filament\Resources\Documents\DocumentResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Links\LinkResource;
 use AdamMarshall\FilamentCms\Filament\Resources\NewsPosts\NewsPostResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\PageResource;
+use AdamMarshall\FilamentCms\Http\Controllers\CopyController;
 use AdamMarshall\FilamentCms\Http\Controllers\PreviewController;
 use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
@@ -91,6 +92,11 @@ class FilamentCmsPlugin implements Plugin
         $panel->authenticatedRoutes(function (): void {
             Route::get('previews/{token}', PreviewController::class)
                 ->name('filament-cms.preview');
+
+            Route::post('pages/{page}/copy', [CopyController::class, 'page'])
+                ->name('filament-cms.copy.page');
+            Route::post('news-posts/{post}/copy', [CopyController::class, 'newsPost'])
+                ->name('filament-cms.copy.news-post');
         });
     }
 

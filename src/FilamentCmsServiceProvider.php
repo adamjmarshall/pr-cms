@@ -10,6 +10,7 @@ use AdamMarshall\FilamentCms\Policies\DocumentPolicy;
 use AdamMarshall\FilamentCms\Policies\LinkPolicy;
 use AdamMarshall\FilamentCms\Policies\NewsPostPolicy;
 use AdamMarshall\FilamentCms\Policies\PagePolicy;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +25,7 @@ class FilamentCmsServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'filament-cms');
+        Blade::componentNamespace('AdamMarshall\\FilamentCms\\View\\Components', 'filament-cms');
 
         Gate::policy(Page::class, PagePolicy::class);
         Gate::policy(NewsPost::class, NewsPostPolicy::class);

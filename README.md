@@ -7,7 +7,7 @@ A small website CMS for [Filament](https://filamentphp.com) v5, for any front en
 - **Documents**, uploaded and grouped by category
 - **Links**
 
-The package provides the admin screens, the models and a Blade component that renders page blocks. Routes, layouts and page templates belong to each website, so they stay in the host app.
+The package provides the admin screens, the models and Blade components for page blocks and an admin bar. Routes, layouts and page templates belong to each website, so they stay in the host app.
 
 ## Installation
 
@@ -95,9 +95,24 @@ Render a page's blocks with:
 
 Uploaded files are stored as paths on the disk: `Storage::disk('cms')->url($page->image)`.
 
+### Admin bar
+
+Editors who are signed in can get a bar across the top of the website, with buttons to open the CMS, edit or copy what they're looking at, and log out. Add it at the start of the layout's `<body>`:
+
+```blade
+<x-filament-cms::admin-bar :editing="$editing" />
+```
+
+`editing` is the page or news post on screen. On a list, such as the news page, pass the model's class (`NewsPost::class`) to link to that section of the CMS. Leave it empty for anything else, and only the other buttons are shown.
+
+- Only people who can open the panel and manage at least one type of content see it, and only with the buttons they have permission for.
+- Copies are saved as drafts, and open ready to edit.
+- It's left out of previews.
+- The website has to share the panel's session, so it needs to be on the same domain or have `SESSION_DOMAIN` cover both.
+
 ### Styling
 
-The blocks use Tailwind 4 and take their colours from the website's theme. In its stylesheet, point Tailwind at the package and define the brand colours:
+The admin bar and blocks use Tailwind 4, and the blocks take their colours from the website's theme. In its stylesheet, point Tailwind at the package and define the brand colours:
 
 ```css
 @source '../../vendor/adamjmarshall/pr-cms/resources/views';
