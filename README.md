@@ -8,6 +8,8 @@ A small website CMS for [Filament](https://filamentphp.com) v5, for any front en
 - **Links**
 - **Images**, in an optional [shared library](#image-library)
 - **Enquiry forms**, for websites that turn them on
+- **[Section blocks](#section-blocks)** for designed pages, such as a hero, cards and questions, for websites that turn them on
+- **[Reusable text](#reusable-text)**, written once and shown on many pages, for websites that turn it on
 
 The package provides the admin screens, the models and Blade components for page blocks and an admin bar. Routes, layouts and page templates belong to each website, so they stay in the host app.
 
@@ -126,6 +128,122 @@ FilamentCmsPlugin::make()
 
 Put the view for it at `resources/views/vendor/filament-cms/blocks/opening_times.blade.php`, named after the block. The block's fields are in `$data`. If it uses Tailwind classes, add that folder as a `@source` too. A block with no view is left off the page.
 
+To have a background like the section blocks, wrap the view in `<x-filament-cms::section>`, described [below](#backgrounds-and-colours).
+
+### Section blocks
+
+Blocks for building designed pages. They're off until the website turns them on, and need the [image library](#image-library):
+
+```php
+FilamentCmsPlugin::make()
+    ->imageLibrary()
+    ->sectionBlocks(backgrounds: [
+        'white' => 'White',
+        'light' => 'Cream',
+        'tinted' => 'Beige',
+        'accent' => 'Yellow',
+        'brand' => 'Dark red',
+    ]),
+```
+
+`backgrounds` is what editors see when they choose a block's background, so name them after the website's colours. Any left out aren't offered. Without it, they have general names such as "Brand colour".
+
+| Block | Name | Shows |
+| --- | --- | --- |
+| Hero | `hero` | The page's main heading with a photo beside, above or partly behind it, and buttons. One to a page. |
+| Key facts | `key_facts` | Labels and values, in a strip or as large numbers. Values can be links, to make a strip of links. |
+| Cards | `cards` | A photo, heading, price, text, facts and links each. Four styles, including one with no photos. |
+| Photo with text | `photo_text` | A photo on the left or right of text, facts and buttons. |
+| Price list | `price_list` | Items with descriptions and prices, as a list or in boxes. Without prices it suits a menu. Can have a photo beside it. |
+| Questions | `questions` | Questions that open to show the answer. The first starts open. Can include [reusable text](#reusable-text). |
+| Gallery | `gallery` | One photo shown whole, or several cropped to the same shape. |
+| Numbered steps | `steps` | Steps in order, with an optional photo. |
+| Button strip | `button_strip` | A heading and some words beside a button. |
+| Contact box | `contact_box` | A phone number, email address and buttons in a coloured box. |
+
+- They work without JavaScript.
+- The image block is no longer offered to editors, because the gallery takes its place. Any already on a page still show and can be edited.
+- Every block except the hero has an optional name for links. If it's `schools`, a link to `#schools` jumps to it.
+- Links can be a full address, a page on the website (`/tea-rooms`), a place on a page (`#schools`), `mailto:` or `tel:`.
+
+#### Showing them
+
+The backgrounds are meant to reach the edges of the screen. Put the blocks outside any centred container and add `full-width`:
+
+```blade
+@unless ($page->hasHero())
+    <h1>{{ $page->title }}</h1>
+@endunless
+
+<x-filament-cms::blocks :blocks="$page->content" full-width />
+```
+
+A hero shows the page's `<h1>`, so leave the template's own out when there is one, as above. With `full-width`:
+
+- Each section block and custom block has the whole width to itself. The original blocks and the enquiry form are put in a centred column.
+- A contact box straight after a questions block sits beside it on wide screens.
+
+Without `full-width`, every block stays in the column it's put in, such as a news story, and backgrounds become rounded boxes. The layouts change with the width of the column rather than the screen.
+
+#### Backgrounds and colours
+
+Section blocks use these from the website's theme. Only the first two are needed by the original blocks:
+
+```css
+@theme {
+    --color-brand-700: #5b090d;    /* brand background, and headings and buttons on the others */
+    --color-brand-800: #450709;    /* button hover, and button text on the brand background */
+    --color-brand-50: #faf5f1;     /* light background */
+    --color-brand-100: #f3e9e3;    /* tinted background */
+    --color-brand-accent: #fff3a0; /* accent background, and headings and buttons on the brand background */
+    --font-heading: 'Berkshire Swash', serif; /* optional, if headings have their own font */
+}
+```
+
+Keep `brand-700` dark, and the other three light enough to read `brand-700` on. Everything else uses the page's own font and text colour. Setting the variables on an element around the blocks changes their colours for one page, such as for a seasonal look.
+
+Custom blocks can use the same backgrounds:
+
+```blade
+<x-filament-cms::section :background="$data['background'] ?? 'white'" heading="Running dates" intro="Steam and diesel" anchor="dates">
+    ...
+</x-filament-cms::section>
+```
+
+Everything is optional. Inside it, `var(--cms-heading)`, `var(--cms-line)`, `var(--cms-button)`, `var(--cms-button-hover)` and `var(--cms-button-text)` are colours that suit the background, as in `text-[color:var(--cms-heading)]`. For the editor's side, `AdamMarshall\FilamentCms\Filament\Blocks\BlockFields` has the fields these blocks share: `background()`, `anchor()`, `heading()`, `intro()`, `text()`, `links()`, `url()` and `facts()`. The matching parts for views are `<x-filament-cms::section.heading>`, `.text`, `.links` and `.facts`.
+
+To change one block's markup, copy only its view from the package's `resources/views/blocks` to `resources/views/vendor/filament-cms/blocks`. Each also has a class to style it by, such as `cms-hero` or `cms-photo-text`.
+
+### Using the blocks in another form
+
+`ContentBuilder` is the page editor's block field, with every block that's turned on:
+
+```php
+use AdamMarshall\FilamentCms\Filament\Forms\ContentBuilder;
+
+ContentBuilder::make('content')->exceptBlocks(['hero'])
+```
+
+Store it in a nullable `json` or `longText` column with an `array` cast, and show it with `<x-filament-cms::blocks>`. `exceptBlocks()` leaves blocks out by name. Don't leave out one that saved content already has, or it's removed the next time that's saved. If it's a model of the website's own, list it in `imageLibrary(usedIn: [...])` and `reusableText(usedIn: [...])`.
+
+### Reusable text
+
+Text that's written once and shown on many pages, such as terms and common questions. Changing it changes it everywhere. It's off until the website turns it on:
+
+```php
+FilamentCmsPlugin::make()
+    ->reusableText(usedIn: [Event::class]),
+```
+
+It adds a **Reusable text** screen, and a `reusable_text` block that shows a text with or without its title. If the section blocks are on too, a questions block can mix reusable text with questions written there, using the title as the question.
+
+- Editors are shown where each text is used, and it can't be deleted while it's in use, including on drafts.
+- `usedIn` lists the website's own models whose content can include it. Pages and news posts always are. A form for any other model throws an exception, as a reminder to add it.
+- It uses the permission for pages. News editors can put reusable text in a post, but not change it. To change this, register the app's own policy for `AdamMarshall\FilamentCms\Models\ReusableText` with `Gate::policy()`.
+- Its **note for editors** is never shown on the website. It tells apart texts with the same title.
+
+In a website's own form or block, choose one with `ReusableTextSelect::make()`. Its value is the text's ID, and has to be stored inside a `json` column under its own name, `reusable_text`, because that's what the CMS looks for.
+
 ### Image library
 
 An optional library of images that are uploaded once and reused. Each has alt text (or is marked decorative), an optional category, caption and credit, and a focal point to keep in view when it's cropped. It's off until the website turns it on:
@@ -139,7 +257,7 @@ Images can't be deleted while they're in use, and editors are shown where that i
 
 There's no permission for the library: anyone who can manage pages or news can use it, including to delete images. Other editors don't get the picker's buttons. To change this, register the app's own policy for `AdamMarshall\FilamentCms\Models\Image` with `Gate::policy()`.
 
-The existing image uploads on pages, news posts and the image block don't use the library.
+The existing image uploads on pages, news posts and the image block don't use the library. The [section blocks](#section-blocks) do.
 
 #### Choosing an image
 
@@ -278,6 +396,8 @@ The admin bar and blocks use Tailwind 4, and the blocks take their colours from 
     --color-brand-800: #450709; /* button hover */
 }
 ```
+
+The section blocks have [more colours](#backgrounds-and-colours).
 
 To change the markup, publish the views with `php artisan vendor:publish --tag=filament-cms-views` and edit the copies in `resources/views/vendor/filament-cms`.
 

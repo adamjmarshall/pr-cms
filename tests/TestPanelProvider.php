@@ -24,6 +24,8 @@ class TestPanelProvider extends PanelProvider
             ->middleware([SubstituteBindings::class])
             ->plugin(FilamentCmsPlugin::make()
                 ->forms(config('testing.forms', false))
+                ->sectionBlocks(config('testing.sections', false))
+                ->reusableText(config('testing.sections', false))
                 ->previewPagesUsing(fn (Page $page) => view('test::page', ['page' => $page->load('children')]))
                 ->previewNewsPostsUsing(fn (NewsPost $post) => view('test::news-post', ['post' => $post]))
                 ->imageLibrary(usedIn: [Event::class])
