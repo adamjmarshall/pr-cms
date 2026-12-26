@@ -15,14 +15,14 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /**
- * Opens the preview and returns the address its iframe loads.
+ * Opens the preview and returns the address the new tab goes to.
  */
 function previewUrl(Testable $form): string
 {
-    $form->mountAction('preview')->assertHasNoErrors()->assertActionMounted('preview');
+    $form->mountAction('preview')->assertHasNoErrors()->assertActionNotMounted('preview');
 
-    $url = route('filament.admin.filament-cms.preview', $form->instance()->mountedActions[0]['arguments']['token']);
-    $form->assertMountedActionModalSeeHtml('<iframe src="'.$url.'"');
+    $url = $form->effects['returns'][0];
+    expect($url)->toStartWith(url('admin/previews').'/');
 
     return $url;
 }
@@ -48,7 +48,7 @@ test('unsaved page changes can be previewed without saving them', function (?str
 
     expect($page->fresh()->getAttributes())->toBe($saved);
 
-    $form->unmountAction()->call('save')->assertHasNoFormErrors();
+    $form->call('save')->assertHasNoFormErrors();
     expect($page->fresh()->title)->toBe('Unsaved title');
 })->with([
     'draft' => [null],
@@ -79,7 +79,7 @@ test('new images show in the preview and are kept when the page is saved', funct
     $response->assertSee(Storage::disk('cms')->url($image), false);
     expect($page->fresh()->image)->toBeNull();
 
-    $form->unmountAction()->call('save')->assertHasNoFormErrors();
+    $form->call('save')->assertHasNoFormErrors();
     expect($page->fresh()->image)->toBe($image);
 });
 

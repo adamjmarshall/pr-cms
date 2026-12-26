@@ -8,12 +8,10 @@ use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Resources\Pages\EditRecord;
-use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Contracts\View\View;
 
 /**
- * Shows the form as it stands, saved or not, on the website's own template.
+ * Shows the form as it stands, saved or not, on the website's own template in a new tab.
  */
 class PreviewAction
 {
@@ -23,7 +21,7 @@ class PreviewAction
             ->icon(Heroicon::OutlinedEye)
             ->color('gray')
             ->visible(fn (CreateRecord|EditRecord $livewire): bool => FilamentCmsPlugin::get()->canPreview($livewire->getModel()))
-            ->mountUsing(function (CreateRecord|EditRecord $livewire): void {
+            ->action(function (CreateRecord|EditRecord $livewire): string {
                 $form = $livewire->form;
 
                 // Not getState(), which also saves relationships and deletes attachments that
@@ -31,17 +29,19 @@ class PreviewAction
                 $form->validate();
                 $form->callBeforeStateDehydrated(); // Stores new uploads, so the preview can link to them.
 
-                $livewire->mergeMountedActionArguments([
+                return Filament::getCurrentPanel()->route('filament-cms.preview', [
                     'token' => Previews::store($livewire->getModel(), $livewire->getRecord(), $form->getStateSnapshot()),
                 ]);
             })
-            ->modalHeading('Preview')
-            ->modalDescription('Includes changes you haven\'t saved yet. Visitors can\'t see this.')
-            ->modalWidth(Width::Screen)
-            ->modalContent(fn (array $arguments): View => view('filament-cms::filament.preview', [
-                'url' => Filament::getCurrentPanel()->route('filament-cms.preview', ['token' => $arguments['token']]),
-            ]))
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel('Close');
+            // Browsers block tabs that aren't opened straight from a click, so open a blank one
+            // before asking the server for the preview. It closes again if the form isn't valid.
+            ->alpineClickHandler(<<<'JS'
+                const tab = window.open('', '_blank')
+
+                $wire.mountAction('preview').then(
+                    (url) => url ? tab?.location.replace(url) : tab?.close(),
+                    () => tab?.close(),
+                )
+                JS);
     }
 }

@@ -52,7 +52,7 @@ php artisan vendor:publish --tag=filament-cms-config
 
 ## Previews
 
-Editors can get a **Preview** button when creating or editing a page or news post. It shows the form as it stands, including unsaved changes, whether the content is a draft, scheduled or already live. Nothing is saved to the page or post and visitors never see it.
+Editors can get a **Preview** button when creating or editing a page or news post. It opens a new tab showing the form as it stands, including unsaved changes, whether the content is a draft, scheduled or already live. Nothing is saved to the page or post and visitors never see it.
 
 Templates belong to the website, so each button only appears once the plugin knows how to render that type of content:
 
@@ -74,7 +74,6 @@ Return whatever the website's own controller would, and load the same relations.
 - The form has to be valid first, as it does for saving.
 - New images are uploaded to the disk when previewing, even if the content is never saved.
 - Previews are kept in the app's cache for an hour, and only the editor who made one can open it.
-- The preview is shown in an iframe, so the app must not send `X-Frame-Options: DENY` for the panel.
 
 ## Building the website
 
