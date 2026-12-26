@@ -110,6 +110,7 @@ class NewsPostForm
                 ->visible(fn (?NewsPost $record): bool => ! $hasLibrary || filled($record?->image))
                 ->helperText($hasLibrary ? 'From before lead photos were added. It\'s only used if there\'s no lead photo.' : null),
             PageForm::contentBuilder()
+                ->exceptBlocks(['hero']) // The post's title is its main heading.
                 ->label('Story'),
             TextInput::make('film_url')
                 ->label('Film link')

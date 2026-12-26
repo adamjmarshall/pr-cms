@@ -42,6 +42,15 @@ class Page extends Model
         $query->whereNotNull('published_at')->where('published_at', '<=', now());
     }
 
+    /**
+     * Whether its blocks include a hero, which shows the page's main heading. If so, the
+     * template shouldn't add another.
+     */
+    public function hasHero(): bool
+    {
+        return in_array('hero', array_column($this->content ?? [], 'type'), true);
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');

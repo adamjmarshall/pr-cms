@@ -160,7 +160,7 @@ class ImagePicker extends Field
 
         $model = $this->getModel();
 
-        if ($model !== null && ! collect(ImageUsages::models())->contains(fn (string $searched): bool => is_a($model, $searched, true))) {
+        if ($model !== null && ! ImageUsages::searches($model)) {
             throw new LogicException("Add [{$model}] to [FilamentCmsPlugin::make()->imageLibrary(usedIn: [...])], so images it uses can't be deleted.");
         }
     }

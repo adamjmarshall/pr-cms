@@ -2,6 +2,7 @@
 
 use AdamMarshall\FilamentCms\Tests\FormsTestCase;
 use AdamMarshall\FilamentCms\Tests\NewsTestCase;
+use AdamMarshall\FilamentCms\Tests\SectionsTestCase;
 use AdamMarshall\FilamentCms\Tests\SettingsTestCase;
 use AdamMarshall\FilamentCms\Tests\TestCase;
 use AdamMarshall\FilamentCms\Tests\User;
@@ -10,6 +11,7 @@ use Livewire\Features\SupportTesting\Testable;
 
 uses(TestCase::class)->in('Feature');
 uses(FormsTestCase::class)->in('Forms');
+uses(SectionsTestCase::class)->in('Sections');
 uses(SettingsTestCase::class)->in('Settings');
 uses(NewsTestCase::class)->in('News');
 

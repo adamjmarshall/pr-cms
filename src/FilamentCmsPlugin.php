@@ -4,6 +4,8 @@ namespace AdamMarshall\FilamentCms;
 
 use AdamMarshall\FilamentCms\Concerns\HasRichNews;
 use AdamMarshall\FilamentCms\Concerns\HasWebsiteSettings;
+use AdamMarshall\FilamentCms\Filament\Blocks\ReusableTextBlock;
+use AdamMarshall\FilamentCms\Filament\Blocks\SectionBlocks;
 use AdamMarshall\FilamentCms\Filament\Resources\Documents\DocumentResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Enquiries\EnquiryResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Forms\FormResource;
@@ -12,6 +14,7 @@ use AdamMarshall\FilamentCms\Filament\Resources\Images\ImageResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Links\LinkResource;
 use AdamMarshall\FilamentCms\Filament\Resources\NewsPosts\NewsPostResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\PageResource;
+use AdamMarshall\FilamentCms\Filament\Resources\ReusableTexts\ReusableTextResource;
 use AdamMarshall\FilamentCms\Http\Controllers\CopyController;
 use AdamMarshall\FilamentCms\Http\Controllers\PreviewController;
 use AdamMarshall\FilamentCms\Models\NewsPost;
@@ -23,6 +26,7 @@ use Filament\Forms\Components\Builder\Block;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Route;
+use LogicException;
 
 /**
  * Settings live in config/filament-cms.php rather than on the plugin, because the
@@ -46,6 +50,16 @@ class FilamentCmsPlugin implements Plugin
     protected array $imageLibraryModels = [];
 
     protected bool $hasForms = false;
+
+    protected bool $hasSectionBlocks = false;
+
+    /** @var array<string, string> */
+    protected array $sectionBackgrounds = [];
+
+    protected bool $hasReusableText = false;
+
+    /** @var array<class-string<Model>> */
+    protected array $reusableTextModels = [];
 
     public static function make(): static
     {
@@ -103,6 +117,8 @@ class FilamentCmsPlugin implements Plugin
     public function getPageBlocks(): array
     {
         return [
+            ...($this->hasSectionBlocks ? SectionBlocks::make() : []),
+            ...($this->hasReusableText ? [ReusableTextBlock::make()] : []),
             ...($this->hasForms ? [EnquiryFormBlock::make()] : []),
             ...($this->pageBlocksUsing ? ($this->pageBlocksUsing)() : []),
         ];
@@ -164,6 +180,62 @@ class FilamentCmsPlugin implements Plugin
     }
 
     /**
+     * Turns on the blocks for building designed pages, such as a hero, cards and questions. Their
+     * photos come from the image library, so that has to be on too.
+     *
+     * @param  array<string, string>  $backgrounds  Names for the background colours, by their key in
+     *                                              SectionBlocks::BACKGROUNDS. Any left out aren't offered.
+     */
+    public function sectionBlocks(bool $condition = true, array $backgrounds = SectionBlocks::BACKGROUNDS): static
+    {
+        $this->hasSectionBlocks = $condition;
+        $this->sectionBackgrounds = array_intersect_key($backgrounds, SectionBlocks::BACKGROUNDS);
+
+        return $this;
+    }
+
+    public function hasSectionBlocks(): bool
+    {
+        return $this->hasSectionBlocks;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function getSectionBackgrounds(): array
+    {
+        return $this->sectionBackgrounds ?: SectionBlocks::BACKGROUNDS;
+    }
+
+    /**
+     * Turns on reusable text, which is written once and shown in many places. Text in use can't be
+     * deleted, so list any of the website's own models whose content can include it. Pages and news
+     * posts are included already.
+     *
+     * @param  array<class-string<Model>>  $usedIn
+     */
+    public function reusableText(bool $condition = true, array $usedIn = []): static
+    {
+        $this->hasReusableText = $condition;
+        $this->reusableTextModels = $usedIn;
+
+        return $this;
+    }
+
+    public function hasReusableText(): bool
+    {
+        return $this->hasReusableText;
+    }
+
+    /**
+     * @return array<class-string<Model>>
+     */
+    public function getReusableTextModels(): array
+    {
+        return $this->reusableTextModels;
+    }
+
+    /**
      * @param  class-string<Model>  $model
      */
     public function canPreview(string $model): bool
@@ -183,6 +255,10 @@ class FilamentCmsPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
+        if ($this->hasSectionBlocks && ! $this->hasImageLibrary) {
+            throw new LogicException('Turn on the image library with [FilamentCmsPlugin::make()->imageLibrary()] to use the section blocks.');
+        }
+
         $panel->resources([
             PageResource::class,
             NewsPostResource::class,
@@ -196,6 +272,10 @@ class FilamentCmsPlugin implements Plugin
 
         if ($this->hasImageLibrary) {
             $panel->resources([ImageResource::class]);
+        }
+
+        if ($this->hasReusableText) {
+            $panel->resources([ReusableTextResource::class]);
         }
 
         $panel->authenticatedRoutes(function (): void {

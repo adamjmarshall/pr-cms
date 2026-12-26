@@ -1,6 +1,6 @@
 <?php
 
-namespace AdamMarshall\FilamentCms\Images;
+namespace AdamMarshall\FilamentCms\Content;
 
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
- * Somewhere a library image is used, such as a page.
+ * Somewhere a library image or reusable text is used, such as a page.
  */
-class ImageUsage
+class ContentUsage
 {
     public function __construct(
         public readonly Model $record,
