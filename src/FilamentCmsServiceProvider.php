@@ -3,10 +3,12 @@
 namespace AdamMarshall\FilamentCms;
 
 use AdamMarshall\FilamentCms\Models\Document;
+use AdamMarshall\FilamentCms\Models\Image;
 use AdamMarshall\FilamentCms\Models\Link;
 use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
 use AdamMarshall\FilamentCms\Policies\DocumentPolicy;
+use AdamMarshall\FilamentCms\Policies\ImagePolicy;
 use AdamMarshall\FilamentCms\Policies\LinkPolicy;
 use AdamMarshall\FilamentCms\Policies\NewsPostPolicy;
 use AdamMarshall\FilamentCms\Policies\PagePolicy;
@@ -31,6 +33,7 @@ class FilamentCmsServiceProvider extends ServiceProvider
         Gate::policy(NewsPost::class, NewsPostPolicy::class);
         Gate::policy(Document::class, DocumentPolicy::class);
         Gate::policy(Link::class, LinkPolicy::class);
+        Gate::policy(Image::class, ImagePolicy::class);
 
         $this->publishes([
             __DIR__.'/../config/filament-cms.php' => config_path('filament-cms.php'),
