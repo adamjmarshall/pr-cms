@@ -56,6 +56,15 @@ test('unsaved page changes can be previewed without saving them', function (?str
     'scheduled' => ['2099-01-01 09:00:00'],
 ]);
 
+test('the admin bar is not shown in previews', function () {
+    signInWith('Manage Website Pages');
+    FilamentCmsPlugin::get()->previewPagesUsing(fn (Page $page) => view('test::website', ['editing' => $page]));
+
+    $form = Livewire::test(EditPage::class, ['record' => Page::factory()->create()->getKey()]);
+
+    $this->get(previewUrl($form))->assertOk()->assertSee('Website')->assertDontSee('Copy page');
+});
+
 test('a page can be previewed before it is created', function () {
     signInWith('Manage Website Pages');
     Page::factory()->create(['title' => 'Unrelated page']);
