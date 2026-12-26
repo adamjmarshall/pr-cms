@@ -4,5 +4,5 @@
         Open in a new tab
     </x-filament::link>
 
-    <iframe src="{{ $url }}" title="Page preview" style="display: block; width: 100%; height: 75vh; margin-top: 0.75rem; border: 1px solid rgb(128 128 128 / 0.3); border-radius: 0.5rem; background: white;"></iframe>
+    <iframe src="{{ $url }}" title="Preview" style="display: block; width: 100%; height: 75vh; margin-top: 0.75rem; border: 1px solid rgb(128 128 128 / 0.3); border-radius: 0.5rem; background: white;"></iframe>
 </div>

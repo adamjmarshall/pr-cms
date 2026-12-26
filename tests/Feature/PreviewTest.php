@@ -1,8 +1,11 @@
 <?php
 
+use AdamMarshall\FilamentCms\Filament\Resources\NewsPosts\Pages\CreateNewsPost;
+use AdamMarshall\FilamentCms\Filament\Resources\NewsPosts\Pages\EditNewsPost;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\Pages\CreatePage;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\Pages\EditPage;
 use AdamMarshall\FilamentCms\FilamentCmsPlugin;
+use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
 use AdamMarshall\FilamentCms\Tests\User;
 use Illuminate\Http\UploadedFile;
@@ -18,13 +21,13 @@ function previewUrl(Testable $form): string
 {
     $form->mountAction('preview')->assertHasNoErrors()->assertActionMounted('preview');
 
-    $url = route('filament.admin.filament-cms.pages.preview', $form->instance()->mountedActions[0]['arguments']['token']);
+    $url = route('filament.admin.filament-cms.preview', $form->instance()->mountedActions[0]['arguments']['token']);
     $form->assertMountedActionModalSeeHtml('<iframe src="'.$url.'"');
 
     return $url;
 }
 
-test('unsaved changes can be previewed without saving them', function (?string $publishedAt) {
+test('unsaved page changes can be previewed without saving them', function (?string $publishedAt) {
     signInWith('Manage Website Pages');
     $page = Page::factory()->create(['title' => 'Saved title', 'published_at' => $publishedAt]);
     Page::factory()->create(['title' => 'Child page', 'parent_id' => $page->id]);
@@ -98,7 +101,7 @@ test('previews are private to the editor who made them', function () {
     $this->get($url)->assertNotFound();
 
     auth()->logout();
-    $this->get($url)->assertForbidden();
+    $this->get($url)->assertNotFound();
 });
 
 test('previews need permission to manage pages and expire', function () {
@@ -115,12 +118,53 @@ test('previews need permission to manage pages and expire', function () {
     $this->get($url)->assertNotFound();
 });
 
-test('the button is hidden until the website says how to render a page', function () {
-    signInWith('Manage Website Pages');
+test('the button is hidden until the website says how to render that type of content', function () {
+    signInWith('Manage Website Pages', 'Manage Website News');
     $page = Page::factory()->create();
 
     Livewire::test(EditPage::class, ['record' => $page->getKey()])->assertActionVisible('preview');
 
     FilamentCmsPlugin::get()->previewPagesUsing(null);
     Livewire::test(EditPage::class, ['record' => $page->getKey()])->assertActionHidden('preview');
+    Livewire::test(CreateNewsPost::class)->assertActionVisible('preview');
+});
+
+test('unsaved news post changes can be previewed without saving them', function (?string $publishedAt) {
+    signInWith('Manage Website News');
+    $post = NewsPost::factory()->create(['title' => 'Saved title', 'published_at' => $publishedAt]);
+    $saved = $post->fresh()->getAttributes();
+
+    $form = Livewire::test(EditNewsPost::class, ['record' => $post->getKey()])
+        ->fillForm(['title' => 'Unsaved title', 'body' => '<p>Unsaved <strong>text</strong></p>']);
+
+    $this->get(previewUrl($form))
+        ->assertOk()
+        ->assertSee('Unsaved title')
+        ->assertSee('<p>Unsaved <strong>text</strong></p>', false)
+        ->assertDontSee('Saved title');
+
+    expect($post->fresh()->getAttributes())->toBe($saved);
+})->with([
+    'draft' => [null],
+    'published' => ['2026-01-01 09:00:00'],
+    'scheduled' => ['2099-01-01 09:00:00'],
+]);
+
+test('a news post can be previewed before it is created', function () {
+    signInWith('Manage Website News');
+
+    $form = Livewire::test(CreateNewsPost::class)->fillForm(['title' => 'Brand new', 'slug' => 'brand-new']);
+
+    $this->get(previewUrl($form))->assertOk()->assertSee('Brand new');
+
+    expect(NewsPost::count())->toBe(0);
+});
+
+test('news previews need permission to manage news, not pages', function () {
+    signInWith('Manage Website News');
+    $url = previewUrl(Livewire::test(EditNewsPost::class, ['record' => NewsPost::factory()->create()->getKey()]));
+
+    Gate::define('Manage Website News', fn (User $user) => false);
+    Gate::define('Manage Website Pages', fn (User $user) => true);
+    $this->get($url)->assertForbidden();
 });

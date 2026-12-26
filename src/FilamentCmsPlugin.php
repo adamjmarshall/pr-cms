@@ -6,11 +6,13 @@ use AdamMarshall\FilamentCms\Filament\Resources\Documents\DocumentResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Links\LinkResource;
 use AdamMarshall\FilamentCms\Filament\Resources\NewsPosts\NewsPostResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\PageResource;
-use AdamMarshall\FilamentCms\Http\Controllers\PreviewPageController;
+use AdamMarshall\FilamentCms\Http\Controllers\PreviewController;
+use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
 use Closure;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -20,7 +22,8 @@ use Illuminate\Support\Facades\Route;
  */
 class FilamentCmsPlugin implements Plugin
 {
-    protected ?Closure $previewPagesUsing = null;
+    /** @var array<class-string<Model>, ?Closure> */
+    protected array $previewUsing = [];
 
     public static function make(): static
     {
@@ -41,19 +44,34 @@ class FilamentCmsPlugin implements Plugin
      */
     public function previewPagesUsing(?Closure $callback): static
     {
-        $this->previewPagesUsing = $callback;
+        $this->previewUsing[Page::class] = $callback;
 
         return $this;
     }
 
-    public function canPreviewPages(): bool
+    /**
+     * Turns on the preview button for news posts, in the same way as for pages.
+     *
+     * @param  Closure(NewsPost): mixed  $callback
+     */
+    public function previewNewsPostsUsing(?Closure $callback): static
     {
-        return $this->previewPagesUsing !== null;
+        $this->previewUsing[NewsPost::class] = $callback;
+
+        return $this;
     }
 
-    public function renderPagePreview(Page $page): mixed
+    /**
+     * @param  class-string<Model>  $model
+     */
+    public function canPreview(string $model): bool
     {
-        return ($this->previewPagesUsing)($page);
+        return isset($this->previewUsing[$model]);
+    }
+
+    public function renderPreview(Model $record): mixed
+    {
+        return ($this->previewUsing[$record::class])($record);
     }
 
     public function getId(): string
@@ -71,8 +89,8 @@ class FilamentCmsPlugin implements Plugin
         ]);
 
         $panel->authenticatedRoutes(function (): void {
-            Route::get('page-previews/{token}', PreviewPageController::class)
-                ->name('filament-cms.pages.preview');
+            Route::get('previews/{token}', PreviewController::class)
+                ->name('filament-cms.preview');
         });
     }
 
