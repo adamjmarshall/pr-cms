@@ -95,6 +95,21 @@ Render a page's blocks with:
 
 Uploaded files are stored as paths on the disk: `Storage::disk('cms')->url($page->image)`.
 
+### Custom blocks
+
+A website can add its own blocks to the page editor, such as a table filled from the app's data:
+
+```php
+use Filament\Forms\Components\Builder\Block;
+
+FilamentCmsPlugin::make()
+    ->pageBlocks(fn () => [
+        Block::make('opening_times')->schema([/* any form fields */]),
+    ]),
+```
+
+Put the view for it at `resources/views/vendor/filament-cms/blocks/opening_times.blade.php`, named after the block. The block's fields are in `$data`. If it uses Tailwind classes, add that folder as a `@source` too. A block with no view is left off the page.
+
 ### Admin bar
 
 Editors who are signed in can get a bar across the top of the website, with buttons to open the CMS, edit or copy what they're looking at, and log out. Add it at the start of the layout's `<body>`:

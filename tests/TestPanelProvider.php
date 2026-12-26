@@ -5,6 +5,8 @@ namespace AdamMarshall\FilamentCms\Tests;
 use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
+use Filament\Forms\Components\Builder\Block;
+use Filament\Forms\Components\TextInput;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Illuminate\Routing\Middleware\SubstituteBindings;
@@ -21,6 +23,9 @@ class TestPanelProvider extends PanelProvider
             ->middleware([SubstituteBindings::class])
             ->plugin(FilamentCmsPlugin::make()
                 ->previewPagesUsing(fn (Page $page) => view('test::page', ['page' => $page->load('children')]))
-                ->previewNewsPostsUsing(fn (NewsPost $post) => view('test::news-post', ['post' => $post])));
+                ->previewNewsPostsUsing(fn (NewsPost $post) => view('test::news-post', ['post' => $post]))
+                ->pageBlocks(fn () => [
+                    Block::make('opening_times')->schema([TextInput::make('season')->required()]),
+                ]));
     }
 }

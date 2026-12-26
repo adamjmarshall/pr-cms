@@ -12,19 +12,22 @@ use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
 use Closure;
 use Filament\Contracts\Plugin;
+use Filament\Forms\Components\Builder\Block;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Route;
 
 /**
  * Settings live in config/filament-cms.php rather than on the plugin, because the
- * public website needs them too and panels aren't booted on its requests. Previews are
- * the exception, as they only ever run inside the panel.
+ * public website needs them too and panels aren't booted on its requests. Previews and
+ * extra page blocks are the exceptions, as they are only ever used inside the panel.
  */
 class FilamentCmsPlugin implements Plugin
 {
     /** @var array<class-string<Model>, ?Closure> */
     protected array $previewUsing = [];
+
+    protected ?Closure $pageBlocksUsing = null;
 
     public static function make(): static
     {
@@ -60,6 +63,27 @@ class FilamentCmsPlugin implements Plugin
         $this->previewUsing[NewsPost::class] = $callback;
 
         return $this;
+    }
+
+    /**
+     * Adds the website's own blocks to the page editor, after the built-in ones. Each is
+     * rendered by the view `filament-cms::blocks.{name}`, which the website provides.
+     *
+     * @param  Closure(): array<Block>  $callback
+     */
+    public function pageBlocks(?Closure $callback): static
+    {
+        $this->pageBlocksUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * @return array<Block>
+     */
+    public function getPageBlocks(): array
+    {
+        return $this->pageBlocksUsing ? ($this->pageBlocksUsing)() : [];
     }
 
     /**
