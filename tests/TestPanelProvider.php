@@ -3,6 +3,7 @@
 namespace AdamMarshall\FilamentCms\Tests;
 
 use AdamMarshall\FilamentCms\FilamentCmsPlugin;
+use AdamMarshall\FilamentCms\Models\Page;
 use Filament\Panel;
 use Filament\PanelProvider;
 
@@ -15,6 +16,7 @@ class TestPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->authGuard('web')
-            ->plugin(FilamentCmsPlugin::make());
+            ->plugin(FilamentCmsPlugin::make()
+                ->previewPagesUsing(fn (Page $page) => view('test::page', ['page' => $page->load('children')])));
     }
 }

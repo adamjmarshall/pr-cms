@@ -19,18 +19,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
-/**
- * Signs in a user holding only the given permissions.
- */
-function signInWith(string ...$permissions): void
-{
-    foreach ($permissions as $permission) {
-        Gate::define($permission, fn (User $user) => true);
-    }
-
-    test()->actingAs(User::create(['name' => 'Editor', 'email' => 'editor@example.com', 'password' => 'secret']));
-}
-
 test('each area needs its own permission', function (string $listPage, string $permission, string $model) {
     signInWith();
     Livewire::test($listPage)->assertForbidden();

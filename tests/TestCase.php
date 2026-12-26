@@ -16,6 +16,7 @@ use Filament\Tables\TablesServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 
@@ -29,6 +30,7 @@ class TestCase extends Orchestra
         $this->setUpFilamentPanel();
 
         Storage::fake('cms');
+        View::addNamespace('test', __DIR__.'/views');
 
         Route::get('/login', fn () => 'login')->name('login');
     }

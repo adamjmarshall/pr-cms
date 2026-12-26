@@ -50,6 +50,26 @@ php artisan vendor:publish --tag=filament-cms-config
 | `permissions` | `Manage Website Pages`, `… News`, `… Documents`, `… Links` | Checked with `$user->can()`. Create permissions with these names, or change them to ones the app already has. |
 | `reserved_slugs` | `[]` | Slugs pages can't use because the website has its own routes there. |
 
+## Previewing pages
+
+Editors can get a **Preview** button when creating or editing a page. It shows the form as it stands, including unsaved changes, for drafts, scheduled pages and pages that are already live. Nothing is saved to the page and visitors never see it.
+
+Page templates belong to the website, so the button only appears once the plugin knows how to render one:
+
+```php
+use AdamMarshall\FilamentCms\Models\Page;
+
+FilamentCmsPlugin::make()
+    ->previewPagesUsing(fn (Page $page) => view('site.page', ['page' => $page])),
+```
+
+Return whatever the page's own controller would, and load the same relations. Bear in mind that `published_at` is empty on drafts, and that a page being created has no `id` yet.
+
+- The form has to be valid first, as it does for saving.
+- New images are uploaded to the disk when previewing, even if the page is never saved.
+- Previews are kept in the app's cache for an hour, and only the editor who made one can open it.
+- The preview is shown in an iframe, so the app must not send `X-Frame-Options: DENY` for the panel.
+
 ## Building the website
 
 Query the models from the app's own controllers. `published()` leaves out drafts and anything scheduled for later:

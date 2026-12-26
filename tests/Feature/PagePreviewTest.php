@@ -1,0 +1,126 @@
+<?php
+
+use AdamMarshall\FilamentCms\Filament\Resources\Pages\Pages\CreatePage;
+use AdamMarshall\FilamentCms\Filament\Resources\Pages\Pages\EditPage;
+use AdamMarshall\FilamentCms\FilamentCmsPlugin;
+use AdamMarshall\FilamentCms\Models\Page;
+use AdamMarshall\FilamentCms\Tests\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+
+/**
+ * Opens the preview and returns the address its iframe loads.
+ */
+function previewUrl(Testable $form): string
+{
+    $form->mountAction('preview')->assertHasNoErrors()->assertActionMounted('preview');
+
+    $url = route('filament.admin.filament-cms.pages.preview', $form->instance()->mountedActions[0]['arguments']['token']);
+    $form->assertMountedActionModalSeeHtml('<iframe src="'.$url.'"');
+
+    return $url;
+}
+
+test('unsaved changes can be previewed without saving them', function (?string $publishedAt) {
+    signInWith('Manage Website Pages');
+    $page = Page::factory()->create(['title' => 'Saved title', 'published_at' => $publishedAt]);
+    Page::factory()->create(['title' => 'Child page', 'parent_id' => $page->id]);
+    $saved = $page->fresh()->getAttributes();
+
+    $form = Livewire::test(EditPage::class, ['record' => $page->getKey()])
+        ->fillForm([
+            'title' => 'Unsaved title',
+            'content' => [['type' => 'rich_text', 'data' => ['body' => '<p>Unsaved <strong>text</strong></p>']]],
+        ]);
+
+    $this->get(previewUrl($form))
+        ->assertOk()
+        ->assertSee('Unsaved title')
+        ->assertSee('<p>Unsaved <strong>text</strong></p>', false)
+        ->assertSee('Child page')
+        ->assertDontSee('Saved title');
+
+    expect($page->fresh()->getAttributes())->toBe($saved);
+
+    $form->unmountAction()->call('save')->assertHasNoFormErrors();
+    expect($page->fresh()->title)->toBe('Unsaved title');
+})->with([
+    'draft' => [null],
+    'published' => ['2026-01-01 09:00:00'],
+    'scheduled' => ['2099-01-01 09:00:00'],
+]);
+
+test('a page can be previewed before it is created', function () {
+    signInWith('Manage Website Pages');
+    Page::factory()->create(['title' => 'Unrelated page']);
+
+    $form = Livewire::test(CreatePage::class)->fillForm(['title' => 'Brand new', 'slug' => 'brand-new']);
+
+    $this->get(previewUrl($form))->assertOk()->assertSee('Brand new')->assertDontSee('Unrelated page');
+
+    expect(Page::count())->toBe(1);
+});
+
+test('new images show in the preview and are kept when the page is saved', function () {
+    signInWith('Manage Website Pages');
+    $page = Page::factory()->create();
+
+    $form = Livewire::test(EditPage::class, ['record' => $page->getKey()])
+        ->fillForm(['image' => UploadedFile::fake()->image('engine.jpg')]);
+
+    $response = $this->get(previewUrl($form))->assertOk();
+    [$image] = Storage::disk('cms')->files('pages');
+    $response->assertSee(Storage::disk('cms')->url($image), false);
+    expect($page->fresh()->image)->toBeNull();
+
+    $form->unmountAction()->call('save')->assertHasNoFormErrors();
+    expect($page->fresh()->image)->toBe($image);
+});
+
+test('an invalid form shows its errors instead of a preview', function () {
+    signInWith('Manage Website Pages');
+
+    Livewire::test(CreatePage::class)
+        ->fillForm(['title' => ''])
+        ->mountAction('preview')
+        ->assertHasFormErrors(['title' => 'required'])
+        ->assertActionNotMounted('preview');
+});
+
+test('previews are private to the editor who made them', function () {
+    signInWith('Manage Website Pages');
+    $url = previewUrl(Livewire::test(EditPage::class, ['record' => Page::factory()->create()->getKey()]));
+
+    $this->actingAs(User::create(['name' => 'Other', 'email' => 'other@example.com', 'password' => 'secret']));
+    $this->get($url)->assertNotFound();
+
+    auth()->logout();
+    $this->get($url)->assertForbidden();
+});
+
+test('previews need permission to manage pages and expire', function () {
+    signInWith('Manage Website Pages');
+    $url = previewUrl(Livewire::test(EditPage::class, ['record' => Page::factory()->create()->getKey()]));
+
+    Gate::define('Manage Website Pages', fn (User $user) => false);
+    $this->get($url)->assertForbidden();
+
+    Gate::define('Manage Website Pages', fn (User $user) => true);
+    $this->get($url)->assertOk();
+
+    $this->travel(61)->minutes();
+    $this->get($url)->assertNotFound();
+});
+
+test('the button is hidden until the website says how to render a page', function () {
+    signInWith('Manage Website Pages');
+    $page = Page::factory()->create();
+
+    Livewire::test(EditPage::class, ['record' => $page->getKey()])->assertActionVisible('preview');
+
+    FilamentCmsPlugin::get()->previewPagesUsing(null);
+    Livewire::test(EditPage::class, ['record' => $page->getKey()])->assertActionHidden('preview');
+});
