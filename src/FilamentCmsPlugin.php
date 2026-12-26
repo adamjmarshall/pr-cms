@@ -3,6 +3,9 @@
 namespace AdamMarshall\FilamentCms;
 
 use AdamMarshall\FilamentCms\Filament\Resources\Documents\DocumentResource;
+use AdamMarshall\FilamentCms\Filament\Resources\Enquiries\EnquiryResource;
+use AdamMarshall\FilamentCms\Filament\Resources\Forms\FormResource;
+use AdamMarshall\FilamentCms\Filament\Resources\Forms\Schemas\EnquiryFormBlock;
 use AdamMarshall\FilamentCms\Filament\Resources\Links\LinkResource;
 use AdamMarshall\FilamentCms\Filament\Resources\NewsPosts\NewsPostResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\PageResource;
@@ -12,6 +15,7 @@ use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
 use Closure;
 use Filament\Contracts\Plugin;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +32,8 @@ class FilamentCmsPlugin implements Plugin
     protected array $previewUsing = [];
 
     protected ?Closure $pageBlocksUsing = null;
+
+    protected bool $hasForms = false;
 
     public static function make(): static
     {
@@ -83,7 +89,38 @@ class FilamentCmsPlugin implements Plugin
      */
     public function getPageBlocks(): array
     {
-        return $this->pageBlocksUsing ? ($this->pageBlocksUsing)() : [];
+        return [
+            ...($this->hasForms ? [EnquiryFormBlock::make()] : []),
+            ...($this->pageBlocksUsing ? ($this->pageBlocksUsing)() : []),
+        ];
+    }
+
+    /**
+     * Turns on enquiry forms: the screens for managing them, the page block, the route they
+     * are sent to and the daily clear-out of old enquiries.
+     */
+    public function forms(bool $condition = true): static
+    {
+        $this->hasForms = $condition;
+
+        return $this;
+    }
+
+    public function hasForms(): bool
+    {
+        return $this->hasForms;
+    }
+
+    /**
+     * The panel where enquiries are managed, or null if no panel has forms turned on. Works
+     * on the public website too, where no panel is current.
+     */
+    public static function formsPanel(): ?Panel
+    {
+        $id = app(static::class)->getId();
+
+        return collect(Filament::getPanels())
+            ->first(fn (Panel $panel): bool => $panel->hasPlugin($id) && $panel->getPlugin($id)->hasForms());
     }
 
     /**
@@ -111,6 +148,7 @@ class FilamentCmsPlugin implements Plugin
             NewsPostResource::class,
             DocumentResource::class,
             LinkResource::class,
+            ...($this->hasForms ? [EnquiryResource::class, FormResource::class] : []),
         ]);
 
         $panel->authenticatedRoutes(function (): void {
