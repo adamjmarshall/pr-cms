@@ -33,8 +33,7 @@ class PageForm
                     ->unique(ignoreRecord: true)
                     ->notIn(config('filament-cms.reserved_slugs'))
                     ->maxLength(255),
-                ContentBuilder::make('content')
-                    ->label('Page content'),
+                self::contentBuilder(),
                 FileUpload::make('image')
                     ->image()
                     ->disk(config('filament-cms.disk'))
@@ -51,5 +50,14 @@ class PageForm
                 DateTimePicker::make('published_at')
                     ->helperText('Leave empty to keep as a draft.'),
             ]);
+    }
+
+    /**
+     * The block editor. News posts use it too, so blocks can't assume they're on a page.
+     */
+    public static function contentBuilder(): ContentBuilder
+    {
+        return ContentBuilder::make('content')
+            ->label('Page content');
     }
 }

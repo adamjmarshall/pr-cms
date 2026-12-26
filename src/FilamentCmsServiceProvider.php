@@ -7,17 +7,23 @@ use AdamMarshall\FilamentCms\Models\Enquiry;
 use AdamMarshall\FilamentCms\Models\Form;
 use AdamMarshall\FilamentCms\Models\Image;
 use AdamMarshall\FilamentCms\Models\Link;
+use AdamMarshall\FilamentCms\Models\NewsCategory;
 use AdamMarshall\FilamentCms\Models\NewsPost;
+use AdamMarshall\FilamentCms\Models\Notice;
 use AdamMarshall\FilamentCms\Models\Page;
+use AdamMarshall\FilamentCms\Models\Redirect;
 use AdamMarshall\FilamentCms\Models\ReusableText;
 use AdamMarshall\FilamentCms\Policies\DocumentPolicy;
 use AdamMarshall\FilamentCms\Policies\EnquiryPolicy;
 use AdamMarshall\FilamentCms\Policies\FormPolicy;
 use AdamMarshall\FilamentCms\Policies\ImagePolicy;
 use AdamMarshall\FilamentCms\Policies\LinkPolicy;
+use AdamMarshall\FilamentCms\Policies\NewsCategoryPolicy;
 use AdamMarshall\FilamentCms\Policies\NewsPostPolicy;
 use AdamMarshall\FilamentCms\Policies\PagePolicy;
 use AdamMarshall\FilamentCms\Policies\ReusableTextPolicy;
+use AdamMarshall\FilamentCms\Policies\SettingsPolicy;
+use AdamMarshall\FilamentCms\Support\PageMoves;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
@@ -38,12 +44,17 @@ class FilamentCmsServiceProvider extends ServiceProvider
 
         Gate::policy(Page::class, PagePolicy::class);
         Gate::policy(NewsPost::class, NewsPostPolicy::class);
+        Gate::policy(NewsCategory::class, NewsCategoryPolicy::class);
         Gate::policy(Document::class, DocumentPolicy::class);
         Gate::policy(Link::class, LinkPolicy::class);
         Gate::policy(Image::class, ImagePolicy::class);
         Gate::policy(Form::class, FormPolicy::class);
         Gate::policy(Enquiry::class, EnquiryPolicy::class);
         Gate::policy(ReusableText::class, ReusableTextPolicy::class);
+        Gate::policy(Notice::class, SettingsPolicy::class);
+        Gate::policy(Redirect::class, SettingsPolicy::class);
+
+        Page::observe(PageMoves::class);
 
         $this->app->booted(fn () => $this->bootForms());
 

@@ -22,7 +22,8 @@ return [
     | Checked with the signed-in user's `can()` method, so they work with
     | spatie/laravel-permission or any other Gate-based authorization. If you
     | override any of these, list them all. Enquiries covers forms as well, and
-    | is only used if the website turns them on.
+    | is only used if the website turns them on. Settings covers menus, site
+    | details, notices and redirects, and is only used for those turned on.
     |
     */
 
@@ -32,6 +33,7 @@ return [
         'documents' => 'Manage Website Documents',
         'links' => 'Manage Website Links',
         'enquiries' => 'Manage Website Enquiries',
+        'settings' => 'Manage Website Settings',
     ],
 
     /*

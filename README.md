@@ -3,13 +3,14 @@
 A small website CMS for [Filament](https://filamentphp.com) v5, for any front end that lives in the same Laravel app:
 
 - **Pages**, nested and built from content blocks (heading, text, image, button)
-- **News posts**, which can be drafted or scheduled
+- **News posts**, which can be drafted or scheduled, with [richer posts](#richer-news) for websites that turn them on
 - **Documents**, uploaded and grouped by category
 - **Links**
 - **Images**, in an optional [shared library](#image-library)
 - **Enquiry forms**, for websites that turn them on
 - **[Section blocks](#section-blocks)** for designed pages, such as a hero, cards and questions, for websites that turn them on
 - **[Reusable text](#reusable-text)**, written once and shown on many pages, for websites that turn it on
+- **Menus, site details, notices and redirects**, each for websites that turn them on
 
 The package provides the admin screens, the models and Blade components for page blocks and an admin bar. Routes, layouts and page templates belong to each website, so they stay in the host app.
 
@@ -51,7 +52,7 @@ php artisan vendor:publish --tag=filament-cms-config
 | Key | Default | |
 | --- | --- | --- |
 | `disk` | `cms` | Where images and documents are uploaded. Add it to `config/filesystems.php`; it must be publicly readable. |
-| `permissions` | `Manage Website Pages`, `… News`, `… Documents`, `… Links`, `… Enquiries` | Checked with `$user->can()`. Create permissions with these names, or change them to ones the app already has. |
+| `permissions` | `Manage Website Pages`, `… News`, `… Documents`, `… Links`, `… Enquiries`, `… Settings` | Checked with `$user->can()`. Create permissions with these names, or change them to ones the app already has. |
 | `reserved_slugs` | `[]` | Slugs pages can't use because the website has its own routes there. |
 | `document_route` | `null` | Name of the website's route for opening a document. See [Document links](#document-links). |
 
@@ -126,7 +127,7 @@ FilamentCmsPlugin::make()
     ]),
 ```
 
-Put the view for it at `resources/views/vendor/filament-cms/blocks/opening_times.blade.php`, named after the block. The block's fields are in `$data`. If it uses Tailwind classes, add that folder as a `@source` too. A block with no view is left off the page.
+Put the view for it at `resources/views/vendor/filament-cms/blocks/opening_times.blade.php`, named after the block. The block's fields are in `$data`. If it uses Tailwind classes, add that folder as a `@source` too. A block with no view is left off the page. News posts have the same blocks if [richer news](#richer-news) is on.
 
 To have a background like the section blocks, wrap the view in `<x-filament-cms::section>`, described [below](#backgrounds-and-colours).
 
@@ -150,7 +151,7 @@ FilamentCmsPlugin::make()
 
 | Block | Name | Shows |
 | --- | --- | --- |
-| Hero | `hero` | The page's main heading with a photo beside, above or partly behind it, and buttons. One to a page. |
+| Hero | `hero` | The page's main heading with a photo beside, above or partly behind it, and buttons. One to a page, and not in news posts, where the title is the main heading. |
 | Key facts | `key_facts` | Labels and values, in a strip or as large numbers. Values can be links, to make a strip of links. |
 | Cards | `cards` | A photo, heading, price, text, facts and links each. Four styles, including one with no photos. |
 | Photo with text | `photo_text` | A photo on the left or right of text, facts and buttons. |
@@ -216,7 +217,7 @@ To change one block's markup, copy only its view from the package's `resources/v
 
 ### Using the blocks in another form
 
-`ContentBuilder` is the page editor's block field, with every block that's turned on:
+`ContentBuilder` is the block field that pages and [richer news](#richer-news) use, with every block that's turned on:
 
 ```php
 use AdamMarshall\FilamentCms\Filament\Forms\ContentBuilder;
@@ -316,6 +317,111 @@ JPEG, PNG and WebP images up to 10 MB and 60 megapixels can be uploaded. Smaller
 - Very large photos need more memory while they're resized, up to about 500 MB for 60 megapixels. The limit is raised for that moment if PHP allows it.
 - Replacing an image's file changes it everywhere it's used.
 
+### Richer news
+
+Off by default. Without it, news posts keep one text box and one photo. Turning it on is the only thing that adds these fields and the News Categories menu item:
+
+```php
+FilamentCmsPlugin::make()
+    ->imageLibrary() // Needed for lead photos.
+    ->richNews(),
+```
+
+| Post field | |
+| --- | --- |
+| Category | Required. Editors manage the list under News Categories, and can add one while writing a post. |
+| Author | One line of text, such as "Matt, Station Master at Rowsley South". |
+| Lead photo | From the [image library](#image-library), with its alt text, caption and focal point. Without the library, the ordinary photo upload stays. |
+| Story | The same blocks as pages, including the website's own. |
+| Film link | YouTube and Vimeo films can play on the page. Any other address is shown as a link. |
+| Link to another website | For a story that's somewhere else. The website should send people straight there. |
+
+There's no new permission: anyone who can manage news can manage categories and choose the lead story.
+
+#### Showing a post
+
+```blade
+<p>{{ $post->category?->label() }} @if ($post->author) by {{ $post->author }} @endif</p>
+
+<x-filament-cms::image :image="$post->leadPhoto()" figure loading="eager" />
+
+@if ($contents = $post->inThisIssue())
+    <nav aria-label="In this issue">
+        @foreach ($contents as $heading)
+            <a href="#{{ $heading['id'] }}">{{ $heading['text'] }}</a>
+        @endforeach
+    </nav>
+@endif
+
+<x-filament-cms::blocks :blocks="$post->contentBlocks()" />
+
+<x-filament-cms::film :url="$post->film_url" :title="$post->title" />
+```
+
+- **Always use `contentBlocks()`**, not `$post->content` or `$post->body`. It also works for posts written before richer news was turned on, and gives headings the IDs that `inThisIssue()` links to.
+- `inThisIssue()` is empty when there are fewer than three main headings; `inThisIssue(2)` changes that, and `headings()` always lists them all. Headings can be blocks or typed into a text block. Subheadings, and headings inside any other kind of block, aren't listed. If the website has its own copy of `blocks/heading.blade.php`, it must output `$data['id']` as the heading's `id` when it's set.
+- `leadPhoto()` is a `SelectedImage`, or null. Older posts may have an `$post->image` path instead, to use when there's no lead photo.
+- The film component shows nothing without a film. For other markup, `$post->film()` is null or has `url` and `embedUrl()`, which is null if the film can only be linked to. Posts with films: `NewsPost::query()->published()->whereNotNull('film_url')`.
+- Playing films needs `https://www.youtube-nocookie.com` and `https://player.vimeo.com` in `frame-src`, if the website has a content security policy.
+
+If `link_url` is set, link headlines to it, and redirect the post's own address too:
+
+```php
+if ($post->link_url) {
+    return redirect()->away($post->link_url);
+}
+```
+
+Previews are set up [as before](#previews). For a post with a `link_url`, show the post in the preview rather than redirecting.
+
+#### Listing posts
+
+```php
+use AdamMarshall\FilamentCms\Models\NewsCategory;
+use AdamMarshall\FilamentCms\Models\NewsPost;
+
+$lead = NewsPost::leadStory(); // Null if nothing is published.
+
+$posts = NewsPost::query()
+    ->published()
+    ->with('category')
+    ->inCategory($request->string('category')->toString()) // A slug or a category. Empty for all posts.
+    ->when($lead, fn ($query) => $query->whereKeyNot($lead->id))
+    ->latest('published_at')
+    ->paginate(10);
+
+$categories = NewsCategory::query()
+    ->whereHas('posts', fn ($query) => $query->published()) // Leaves out empty ones.
+    ->ordered()
+    ->get();
+
+$related = $post->related(); // Three posts, or pass a number.
+```
+
+- **Categories** have a `name` for lists ("Newsletters"), and `label()` for a single post ("Newsletter"). The `slug` is made when a category is created and doesn't change if it's renamed. A category can't be deleted while it has posts.
+- **The lead story** is chosen with "Make lead story" in the list of posts or while editing one, and stays until another is chosen. If none is, it's the newest published post. Choosing a draft or scheduled post keeps the current lead until that one is published. In code, use `$post->chooseAsLead()` and `$post->stopLeading()`.
+- **Related posts** are from the same category first, then the rest, newest first.
+
+#### Posts from before it was turned on
+
+Their text shows in the block editor as one text block. Saving stores it in `content`, and the original stays in `body`, unused. Editors have to choose a category the next time they save one.
+
+To create posts in code, such as an import, write to `content`:
+
+```php
+NewsPost::create([
+    'title' => 'A gala to remember',
+    'slug' => 'a-gala-to-remember',
+    'category_id' => $newsletters->id,
+    'lead_photo' => ['library_image' => $image->id, 'alt' => null, 'caption' => null],
+    'content' => [
+        ['type' => 'rich_text', 'data' => ['body' => '<p>The gala drew big crowds.</p>']],
+        ['type' => 'heading', 'data' => ['text' => 'New planters', 'level' => 'h2']],
+    ],
+    'published_at' => '2025-09-30 09:00:00',
+]);
+```
+
 ### Enquiry forms
 
 Forms that editors build in the CMS and add to pages. A form has one or more enquiry types, and the questions change with the type a visitor chooses. They're off by default, and turning them on is the only thing that adds their menu items, page block, route and scheduled task:
@@ -368,6 +474,120 @@ Form::create([
 ```
 
 The markup uses Tailwind like the other blocks, and has classes to style it with instead: `cms-form`, `cms-form-types`, `cms-form-type`, `cms-form-fields`, `cms-form-field` (with `data-kind` for the kind of question), `cms-form-field-invalid`, `cms-form-control`, `cms-form-checkbox`, `cms-form-optional`, `cms-form-help`, `cms-form-error`, `cms-form-problems`, `cms-form-note`, `cms-form-button` and `cms-form-sent`. For bigger changes, publish the views and edit `enquiry-form.blade.php`. The rules that hide questions are in a `<style>` tag, which uses Vite's CSP nonce if there is one.
+
+### Menus, site details, notices and redirects
+
+Four separate features, all off by default. Turning one on is the only thing that adds its menu item or changes how the website behaves:
+
+```php
+use AdamMarshall\FilamentCms\FilamentCmsPlugin;
+use AdamMarshall\FilamentCms\Models\Page;
+
+FilamentCmsPlugin::make()
+    ->pageUrlsUsing(fn (Page $page) => route('pages.show', $page->slug))
+    ->menus(
+        ['header' => 'Header', 'footer' => 'Footer'],
+        routes: ['calendar' => 'Running dates', 'news.index' => 'News'],
+    )
+    ->siteDetails()
+    ->notices()
+    ->redirects(), // Also needs middleware: see Redirects.
+```
+
+- They share one permission, `Manage Website Settings`, which the app has to create. A published config from before it was added still works; add a `settings` key to `permissions` to change the name.
+- `pageUrlsUsing()` says where the website shows a page. Without it, menus can't link to pages, and changing a page's slug adds no redirect. It can use `$page->parent` if addresses are nested.
+- The website reads these settings from the plugin, so the panel provider must be registered in the same app. If several panels have the plugin, the first is used.
+
+#### Menus
+
+The first argument lists the website's menu locations, as a key for templates and a name for editors. Keep the keys the same once they're in use, as menus are saved under them. `routes` lists the website's own pages that aren't in the CMS, by route name. They can't need parameters.
+
+`Menu::items()` returns a menu ready to use. Each item has a `label`, a `url` and `children`, which is a collection of the same:
+
+```blade
+@foreach (\AdamMarshall\FilamentCms\Models\Menu::items('header') as $item)
+    @if ($item->url)
+        <a href="{{ $item->url }}">{{ $item->label }}</a>
+    @else
+        <span>{{ $item->label }}</span>
+    @endif
+
+    @foreach ($item->children as $child)
+        <a href="{{ $child->url }}">{{ $child->label }}</a>
+    @endforeach
+@endforeach
+```
+
+- Editors can link an item to a page, one of the routes or any address, and put one level of items beneath it. An item at the top can also be a heading, which has no link: its `url` is null.
+- Links to pages that are unpublished, scheduled or deleted are left out, along with everything beneath them. So are routes that no longer exist, and headings with nothing beneath them.
+- An item with no label uses its page's title.
+- A menu nobody has filled in is empty. A location the plugin doesn't list throws an exception.
+- Each call queries the database, so keep the result if a layout uses a menu twice.
+
+This is separate from the `show_in_menu` field on pages, which is for websites that build a menu from the page tree. It still works, and has no effect on these menus.
+
+#### Site details
+
+`SiteDetails::current()` has the `phone`, `email`, `address` and `social_links`. Anything not filled in is null, and `social_links` is an empty array:
+
+```blade
+@php($site = \AdamMarshall\FilamentCms\Models\SiteDetails::current())
+
+<p>{!! nl2br(e($site->address)) !!}</p>
+
+@if ($site->phone)
+    <a href="{{ $site->phoneUrl() }}">{{ $site->phone }}</a>
+@endif
+
+@foreach ($site->social_links as $link)
+    <a href="{{ $link['url'] }}">{{ $link['name'] }}</a>
+@endforeach
+```
+
+#### Notices
+
+Short messages for a bar across the top of the website, each with an optional link and the dates and times to show it between. Editors enter those in UK time, whatever the app's timezone is. `Notice::current()` is the one to show now, or null:
+
+```blade
+@if ($notice = \AdamMarshall\FilamentCms\Models\Notice::current())
+    <p>
+        {{ $notice->message }}
+        @if ($notice->link_url)
+            <a href="{{ $notice->link_url }}">{{ $notice->link_label }}</a>
+        @endif
+    </p>
+@endif
+```
+
+If several overlap, it's the one that started most recently. A full-page cache would keep a notice up after it ends, so keep its lifetime short.
+
+#### Redirects
+
+Turning redirects on adds the screen for managing them. To apply them, add the middleware in `bootstrap/app.php` as well. It has to be global, because addresses with no route don't reach route middleware:
+
+```php
+use AdamMarshall\FilamentCms\Http\Middleware\HandleRedirects;
+
+->withMiddleware(function (Middleware $middleware) {
+    $middleware->append(HandleRedirects::class);
+})
+```
+
+- **Pages that exist always win.** A redirect is only looked up once the website has answered "not found", so the website must return a 404 for pages that are missing or unpublished.
+- **Matching:** the whole path is compared, ignoring capitals, a slash at the end, the domain and anything after a `?`. Old addresses can't include a `?` or wildcards. What visitors had after the `?` is passed on, unless the new address has its own.
+- **Types:** permanent (301) or temporary (302). Browsers are told to remember permanent ones for an hour, so they can be changed.
+- **Loops** can't be saved, however many redirects they go through. If one gets in another way, it isn't followed.
+- **When a page moves:** changing a published page's slug or parent adds a permanent redirect from its old address, and from those of published pages beneath it if they change too. Redirects to the old address are pointed at the new one, and any redirect away from the new address is deleted. This also happens when code saves a page, but not with bulk updates, which don't fire model events.
+
+**Importing a list:** use "Import a list" on the Redirects screen, with a CSV file or cells pasted from a spreadsheet. Each line has the old address, the new address and, optionally, `permanent` or `temporary` (or a status such as `302`). Without a type it's permanent. Column headings are optional, and old addresses can be full ones from the previous website:
+
+```csv
+Old address,New address,Type
+https://www.example.com/about-us/,/about
+/summer-offer/,/whats-on,temporary
+```
+
+Old addresses that already have a redirect are updated. Lines with a problem are skipped and listed with the reason, and the rest are still imported. A seeder can do the same with `RedirectImport::run($csv)` in `AdamMarshall\FilamentCms\Support`, which returns the numbers `created` and `updated` and the lines `skipped`.
 
 ### Admin bar
 

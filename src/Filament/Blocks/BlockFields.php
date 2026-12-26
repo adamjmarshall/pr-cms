@@ -3,7 +3,7 @@
 namespace AdamMarshall\FilamentCms\Filament\Blocks;
 
 use AdamMarshall\FilamentCms\FilamentCmsPlugin;
-use Closure;
+use AdamMarshall\FilamentCms\Support\Address;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -16,9 +16,6 @@ use Filament\Schemas\Components\Grid;
  */
 class BlockFields
 {
-    /** Web addresses, pages on this website, places on a page, emails and phone numbers. */
-    protected const LINK = '~^(https?://\S+|/(?!/)\S*|#\S+|\?\S+|mailto:\S+|tel:[+\d() -]+)$~i';
-
     public static function heading(): TextInput
     {
         return TextInput::make('heading')
@@ -48,11 +45,7 @@ class BlockFields
             ->label('Link')
             ->helperText('A web address, a page on this website such as /tea-rooms, or a place on this page such as #questions.')
             ->maxLength(2000)
-            ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
-                if (filled($value) && ! preg_match(self::LINK, $value)) {
-                    $fail('Start the link with https://, / or #.');
-                }
-            });
+            ->rule(Address::linkRule());
     }
 
     /**

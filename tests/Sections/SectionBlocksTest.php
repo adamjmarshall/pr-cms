@@ -1,8 +1,10 @@
 <?php
 
 use AdamMarshall\FilamentCms\Filament\Forms\ContentBuilder;
+use AdamMarshall\FilamentCms\Filament\Resources\NewsPosts\Pages\CreateNewsPost;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\Pages\CreatePage;
 use AdamMarshall\FilamentCms\Filament\Resources\Pages\Pages\EditPage;
+use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use AdamMarshall\FilamentCms\Images\ImageUsages;
 use AdamMarshall\FilamentCms\Models\Image;
 use AdamMarshall\FilamentCms\Models\Page;
@@ -179,4 +181,17 @@ test('images in blocks count as used', function () {
     expect(array_values(ImageUsages::counts()))->toBe(array_fill(0, 7, 1))
         ->and(Image::first()->delete())->toBeFalse()
         ->and($page->hasHero())->toBeTrue();
+});
+
+test('news posts have the same blocks, apart from the hero', function () {
+    signInWith('Manage Website News');
+    FilamentCmsPlugin::get()->richNews();
+
+    Livewire::test(CreateNewsPost::class)->assertFormFieldExists('content', function (Builder $builder): bool {
+        expect(array_map(fn ($block) => $block->getName(), $builder->getBlocks()))
+            ->toContain('gallery', 'questions', 'reusable_text', 'opening_times')
+            ->not->toContain('hero');
+
+        return true;
+    });
 });

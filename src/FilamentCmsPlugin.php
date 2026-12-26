@@ -2,6 +2,8 @@
 
 namespace AdamMarshall\FilamentCms;
 
+use AdamMarshall\FilamentCms\Concerns\HasRichNews;
+use AdamMarshall\FilamentCms\Concerns\HasWebsiteSettings;
 use AdamMarshall\FilamentCms\Filament\Blocks\ReusableTextBlock;
 use AdamMarshall\FilamentCms\Filament\Blocks\SectionBlocks;
 use AdamMarshall\FilamentCms\Filament\Resources\Documents\DocumentResource;
@@ -29,10 +31,14 @@ use LogicException;
 /**
  * Settings live in config/filament-cms.php rather than on the plugin, because the
  * public website needs them too and panels aren't booted on its requests. Previews and
- * extra page blocks are the exceptions, as they are only ever used inside the panel.
+ * extra page blocks are the exceptions, as they are only ever used inside the panel. So are
+ * features websites turn on, which the website reads from the plugin with `find()`.
  */
 class FilamentCmsPlugin implements Plugin
 {
+    use HasRichNews;
+    use HasWebsiteSettings;
+
     /** @var array<class-string<Model>, ?Closure> */
     protected array $previewUsing = [];
 
@@ -92,8 +98,9 @@ class FilamentCmsPlugin implements Plugin
     }
 
     /**
-     * Adds the website's own blocks to the page editor, after the built-in ones. Each is
-     * rendered by the view `filament-cms::blocks.{name}`, which the website provides.
+     * Adds the website's own blocks to the page editor, after the built-in ones. Rich
+     * news posts have them too. Each is rendered by the view `filament-cms::blocks.{name}`,
+     * which the website provides.
      *
      * @param  Closure(): array<Block>  $callback
      */
@@ -259,6 +266,9 @@ class FilamentCmsPlugin implements Plugin
             LinkResource::class,
             ...($this->hasForms ? [EnquiryResource::class, FormResource::class] : []),
         ]);
+
+        $this->registerWebsiteSettings($panel);
+        $this->registerRichNews($panel);
 
         if ($this->hasImageLibrary) {
             $panel->resources([ImageResource::class]);
