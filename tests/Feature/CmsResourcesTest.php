@@ -61,6 +61,26 @@ test('pages are built from blocks', function () {
     expect(collect(Page::sole()->content)->pluck('type')->all())->toBe(['heading', 'button']);
 });
 
+test('websites can add their own page blocks', function () {
+    signInWith('Manage Website Pages');
+
+    $form = Livewire::test(CreatePage::class)
+        ->assertSee('Opening times')
+        ->fillForm([
+            'title' => 'Visit',
+            'slug' => 'visit',
+            'content' => [['type' => 'opening_times', 'data' => ['season' => '']]],
+        ])
+        ->call('create')
+        ->assertHasFormErrors();
+
+    $form->fillForm(['content' => [['type' => 'opening_times', 'data' => ['season' => 'Summer']]]])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Page::sole()->content)->toBe([['type' => 'opening_times', 'data' => ['season' => 'Summer']]]);
+});
+
 test('pages can not use slugs the website reserves', function () {
     config(['filament-cms.reserved_slugs' => ['news']]);
     signInWith('Manage Website Pages');

@@ -2,6 +2,7 @@
 
 namespace AdamMarshall\FilamentCms\Filament\Resources\Pages\Schemas;
 
+use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use Filament\Forms\Components\Builder;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\DateTimePicker;
@@ -87,6 +88,7 @@ class PageForm
                                     ->required(),
                             ])
                             ->columns(2),
+                        ...FilamentCmsPlugin::get()->getPageBlocks(),
                     ])
                     ->collapsible()
                     ->blockNumbers(false)
