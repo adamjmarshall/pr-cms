@@ -1,0 +1,46 @@
+{
+    "name": "adamjmarshall/pr-cms",
+    "description": "A small website CMS for Filament v5: pages built from content blocks, news posts, documents and links, for any front end in the same Laravel app.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["filament", "laravel", "cms"],
+    "require": {
+        "php": "^8.2",
+        "filament/filament": "^5.0",
+        "illuminate/support": "^11.0|^12.0|^13.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0",
+        "pestphp/pest-plugin-laravel": "^3.0|^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "AdamMarshall\\FilamentCms\\": "src/",
+            "AdamMarshall\\FilamentCms\\Database\\Factories\\": "database/factories/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AdamMarshall\\FilamentCms\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "AdamMarshall\\FilamentCms\\FilamentCmsServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "pest"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
