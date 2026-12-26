@@ -44,4 +44,16 @@ return [
 
     'reserved_slugs' => [],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Document Route
+    |--------------------------------------------------------------------------
+    |
+    | The name of the website's route for opening a document, which is given its
+    | `slug`. Editors are shown the links once this is set.
+    |
+    */
+
+    'document_route' => null,
+
 ];

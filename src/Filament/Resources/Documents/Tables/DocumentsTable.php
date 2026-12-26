@@ -2,6 +2,7 @@
 
 namespace AdamMarshall\FilamentCms\Filament\Resources\Documents\Tables;
 
+use AdamMarshall\FilamentCms\Models\Document;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -19,6 +20,11 @@ class DocumentsTable
                 TextColumn::make('category')
                     ->badge()
                     ->sortable(),
+                TextColumn::make('link')
+                    ->state(fn (Document $record): ?string => $record->url())
+                    ->copyable()
+                    ->tooltip('Click to copy')
+                    ->visible(fn (): bool => filled(config('filament-cms.document_route'))),
             ])
             ->filters([
                 //

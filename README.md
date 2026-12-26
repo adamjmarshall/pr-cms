@@ -49,6 +49,7 @@ php artisan vendor:publish --tag=filament-cms-config
 | `disk` | `cms` | Where images and documents are uploaded. Add it to `config/filesystems.php`; it must be publicly readable. |
 | `permissions` | `Manage Website Pages`, `… News`, `… Documents`, `… Links` | Checked with `$user->can()`. Create permissions with these names, or change them to ones the app already has. |
 | `reserved_slugs` | `[]` | Slugs pages can't use because the website has its own routes there. |
+| `document_route` | `null` | Name of the website's route for opening a document. See [Document links](#document-links). |
 
 ## Previews
 
@@ -93,7 +94,20 @@ Render a page's blocks with:
 <x-filament-cms::blocks :blocks="$page->content" />
 ```
 
-Uploaded files are stored as paths on the disk: `Storage::disk('cms')->url($page->image)`.
+Uploaded images are stored as paths on the disk: `Storage::disk('cms')->url($page->image)`. For documents, use the permanent links below instead.
+
+### Document links
+
+A file's address on the disk changes whenever it's replaced. Each document also has a `slug`, which is chosen when it's created and then stays the same when it's renamed or given a new file. Add a route for it, so links can be shared:
+
+```php
+Route::get('documents/{slug}', fn (string $slug) => Document::query()->where('slug', $slug)->firstOrFail()->response())
+    ->name('documents.show');
+```
+
+Set `document_route` in the config to the route's name (`documents.show` here). Editors can then copy each document's link from the CMS, and `$document->url()` returns it for use in templates.
+
+`response()` sends the current file through the app, so visitors never see the disk's address.
 
 ### Custom blocks
 
