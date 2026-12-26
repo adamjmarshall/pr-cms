@@ -7,6 +7,7 @@ A small website CMS for [Filament](https://filamentphp.com) v5, for any front en
 - **Documents**, uploaded and grouped by category
 - **Links**
 - **Enquiry forms**, for websites that turn them on
+- **Menus, site details, notices and redirects**, each for websites that turn them on
 
 The package provides the admin screens, the models and Blade components for page blocks and an admin bar. Routes, layouts and page templates belong to each website, so they stay in the host app.
 
@@ -48,7 +49,7 @@ php artisan vendor:publish --tag=filament-cms-config
 | Key | Default | |
 | --- | --- | --- |
 | `disk` | `cms` | Where images and documents are uploaded. Add it to `config/filesystems.php`; it must be publicly readable. |
-| `permissions` | `Manage Website Pages`, `… News`, `… Documents`, `… Links`, `… Enquiries` | Checked with `$user->can()`. Create permissions with these names, or change them to ones the app already has. |
+| `permissions` | `Manage Website Pages`, `… News`, `… Documents`, `… Links`, `… Enquiries`, `… Settings` | Checked with `$user->can()`. Create permissions with these names, or change them to ones the app already has. |
 | `reserved_slugs` | `[]` | Slugs pages can't use because the website has its own routes there. |
 | `document_route` | `null` | Name of the website's route for opening a document. See [Document links](#document-links). |
 
@@ -177,6 +178,120 @@ Form::create([
 ```
 
 The markup uses Tailwind like the other blocks, and has classes to style it with instead: `cms-form`, `cms-form-types`, `cms-form-type`, `cms-form-fields`, `cms-form-field` (with `data-kind` for the kind of question), `cms-form-field-invalid`, `cms-form-control`, `cms-form-checkbox`, `cms-form-optional`, `cms-form-help`, `cms-form-error`, `cms-form-problems`, `cms-form-note`, `cms-form-button` and `cms-form-sent`. For bigger changes, publish the views and edit `enquiry-form.blade.php`. The rules that hide questions are in a `<style>` tag, which uses Vite's CSP nonce if there is one.
+
+### Menus, site details, notices and redirects
+
+Four separate features, all off by default. Turning one on is the only thing that adds its menu item or changes how the website behaves:
+
+```php
+use AdamMarshall\FilamentCms\FilamentCmsPlugin;
+use AdamMarshall\FilamentCms\Models\Page;
+
+FilamentCmsPlugin::make()
+    ->pageUrlsUsing(fn (Page $page) => route('pages.show', $page->slug))
+    ->menus(
+        ['header' => 'Header', 'footer' => 'Footer'],
+        routes: ['calendar' => 'Running dates', 'news.index' => 'News'],
+    )
+    ->siteDetails()
+    ->notices()
+    ->redirects(), // Also needs middleware: see Redirects.
+```
+
+- They share one permission, `Manage Website Settings`, which the app has to create. A published config from before it was added still works; add a `settings` key to `permissions` to change the name.
+- `pageUrlsUsing()` says where the website shows a page. Without it, menus can't link to pages, and changing a page's slug adds no redirect. It can use `$page->parent` if addresses are nested.
+- The website reads these settings from the plugin, so the panel provider must be registered in the same app. If several panels have the plugin, the first is used.
+
+#### Menus
+
+The first argument lists the website's menu locations, as a key for templates and a name for editors. Keep the keys the same once they're in use, as menus are saved under them. `routes` lists the website's own pages that aren't in the CMS, by route name. They can't need parameters.
+
+`Menu::items()` returns a menu ready to use. Each item has a `label`, a `url` and `children`, which is a collection of the same:
+
+```blade
+@foreach (\AdamMarshall\FilamentCms\Models\Menu::items('header') as $item)
+    @if ($item->url)
+        <a href="{{ $item->url }}">{{ $item->label }}</a>
+    @else
+        <span>{{ $item->label }}</span>
+    @endif
+
+    @foreach ($item->children as $child)
+        <a href="{{ $child->url }}">{{ $child->label }}</a>
+    @endforeach
+@endforeach
+```
+
+- Editors can link an item to a page, one of the routes or any address, and put one level of items beneath it. An item at the top can also be a heading, which has no link: its `url` is null.
+- Links to pages that are unpublished, scheduled or deleted are left out, along with everything beneath them. So are routes that no longer exist, and headings with nothing beneath them.
+- An item with no label uses its page's title.
+- A menu nobody has filled in is empty. A location the plugin doesn't list throws an exception.
+- Each call queries the database, so keep the result if a layout uses a menu twice.
+
+This is separate from the `show_in_menu` field on pages, which is for websites that build a menu from the page tree. It still works, and has no effect on these menus.
+
+#### Site details
+
+`SiteDetails::current()` has the `phone`, `email`, `address` and `social_links`. Anything not filled in is null, and `social_links` is an empty array:
+
+```blade
+@php($site = \AdamMarshall\FilamentCms\Models\SiteDetails::current())
+
+<p>{!! nl2br(e($site->address)) !!}</p>
+
+@if ($site->phone)
+    <a href="{{ $site->phoneUrl() }}">{{ $site->phone }}</a>
+@endif
+
+@foreach ($site->social_links as $link)
+    <a href="{{ $link['url'] }}">{{ $link['name'] }}</a>
+@endforeach
+```
+
+#### Notices
+
+Short messages for a bar across the top of the website, each with an optional link and the dates and times to show it between. Editors enter those in UK time, whatever the app's timezone is. `Notice::current()` is the one to show now, or null:
+
+```blade
+@if ($notice = \AdamMarshall\FilamentCms\Models\Notice::current())
+    <p>
+        {{ $notice->message }}
+        @if ($notice->link_url)
+            <a href="{{ $notice->link_url }}">{{ $notice->link_label }}</a>
+        @endif
+    </p>
+@endif
+```
+
+If several overlap, it's the one that started most recently. A full-page cache would keep a notice up after it ends, so keep its lifetime short.
+
+#### Redirects
+
+Turning redirects on adds the screen for managing them. To apply them, add the middleware in `bootstrap/app.php` as well. It has to be global, because addresses with no route don't reach route middleware:
+
+```php
+use AdamMarshall\FilamentCms\Http\Middleware\HandleRedirects;
+
+->withMiddleware(function (Middleware $middleware) {
+    $middleware->append(HandleRedirects::class);
+})
+```
+
+- **Pages that exist always win.** A redirect is only looked up once the website has answered "not found", so the website must return a 404 for pages that are missing or unpublished.
+- **Matching:** the whole path is compared, ignoring capitals, a slash at the end, the domain and anything after a `?`. Old addresses can't include a `?` or wildcards. What visitors had after the `?` is passed on, unless the new address has its own.
+- **Types:** permanent (301) or temporary (302). Browsers are told to remember permanent ones for an hour, so they can be changed.
+- **Loops** can't be saved, however many redirects they go through. If one gets in another way, it isn't followed.
+- **When a page moves:** changing a published page's slug or parent adds a permanent redirect from its old address, and from those of published pages beneath it if they change too. Redirects to the old address are pointed at the new one, and any redirect away from the new address is deleted. This also happens when code saves a page, but not with bulk updates, which don't fire model events.
+
+**Importing a list:** use "Import a list" on the Redirects screen, with a CSV file or cells pasted from a spreadsheet. Each line has the old address, the new address and, optionally, `permanent` or `temporary` (or a status such as `302`). Without a type it's permanent. Column headings are optional, and old addresses can be full ones from the previous website:
+
+```csv
+Old address,New address,Type
+https://www.example.com/about-us/,/about
+/summer-offer/,/whats-on,temporary
+```
+
+Old addresses that already have a redirect are updated. Lines with a problem are skipped and listed with the reason, and the rest are still imported. A seeder can do the same with `RedirectImport::run($csv)` in `AdamMarshall\FilamentCms\Support`, which returns the numbers `created` and `updated` and the lines `skipped`.
 
 ### Admin bar
 

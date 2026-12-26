@@ -2,6 +2,7 @@
 
 namespace AdamMarshall\FilamentCms;
 
+use AdamMarshall\FilamentCms\Concerns\HasWebsiteSettings;
 use AdamMarshall\FilamentCms\Filament\Resources\Documents\DocumentResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Enquiries\EnquiryResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Forms\FormResource;
@@ -24,10 +25,13 @@ use Illuminate\Support\Facades\Route;
 /**
  * Settings live in config/filament-cms.php rather than on the plugin, because the
  * public website needs them too and panels aren't booted on its requests. Previews and
- * extra page blocks are the exceptions, as they are only ever used inside the panel.
+ * extra page blocks are the exceptions, as they are only ever used inside the panel. So are
+ * features websites turn on, which the website reads from the plugin with `find()`.
  */
 class FilamentCmsPlugin implements Plugin
 {
+    use HasWebsiteSettings;
+
     /** @var array<class-string<Model>, ?Closure> */
     protected array $previewUsing = [];
 
@@ -150,6 +154,8 @@ class FilamentCmsPlugin implements Plugin
             LinkResource::class,
             ...($this->hasForms ? [EnquiryResource::class, FormResource::class] : []),
         ]);
+
+        $this->registerWebsiteSettings($panel);
 
         $panel->authenticatedRoutes(function (): void {
             Route::get('previews/{token}', PreviewController::class)
