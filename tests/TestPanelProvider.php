@@ -23,6 +23,7 @@ class TestPanelProvider extends PanelProvider
             ->authGuard('web')
             ->middleware([SubstituteBindings::class])
             ->plugin(FilamentCmsPlugin::make()
+                ->forms(config('testing.forms', false))
                 ->previewPagesUsing(fn (Page $page) => view('test::page', ['page' => $page->load('children')]))
                 ->previewNewsPostsUsing(fn (NewsPost $post) => view('test::news-post', ['post' => $post]))
                 ->imageLibrary(usedIn: [Event::class])

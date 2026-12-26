@@ -7,6 +7,7 @@ A small website CMS for [Filament](https://filamentphp.com) v5, for any front en
 - **Documents**, uploaded and grouped by category
 - **Links**
 - **Images**, in an optional [shared library](#image-library)
+- **Enquiry forms**, for websites that turn them on
 
 The package provides the admin screens, the models and Blade components for page blocks and an admin bar. Routes, layouts and page templates belong to each website, so they stay in the host app.
 
@@ -48,7 +49,7 @@ php artisan vendor:publish --tag=filament-cms-config
 | Key | Default | |
 | --- | --- | --- |
 | `disk` | `cms` | Where images and documents are uploaded. Add it to `config/filesystems.php`; it must be publicly readable. |
-| `permissions` | `Manage Website Pages`, `… News`, `… Documents`, `… Links` | Checked with `$user->can()`. Create permissions with these names, or change them to ones the app already has. |
+| `permissions` | `Manage Website Pages`, `… News`, `… Documents`, `… Links`, `… Enquiries` | Checked with `$user->can()`. Create permissions with these names, or change them to ones the app already has. |
 | `reserved_slugs` | `[]` | Slugs pages can't use because the website has its own routes there. |
 | `document_route` | `null` | Name of the website's route for opening a document. See [Document links](#document-links). |
 
@@ -196,6 +197,59 @@ JPEG, PNG and WebP images up to 10 MB and 60 megapixels can be uploaded. Smaller
 - PHP's `upload_max_filesize` and `post_max_size` must allow 10 MB.
 - Very large photos need more memory while they're resized, up to about 500 MB for 60 megapixels. The limit is raised for that moment if PHP allows it.
 - Replacing an image's file changes it everywhere it's used.
+
+### Enquiry forms
+
+Forms that editors build in the CMS and add to pages. A form has one or more enquiry types, and the questions change with the type a visitor chooses. They're off by default, and turning them on is the only thing that adds their menu items, page block, route and scheduled task:
+
+```php
+FilamentCmsPlugin::make()
+    ->forms(),
+```
+
+The website also needs:
+
+- **The `Manage Website Enquiries` permission.** It covers reading and deleting enquiries and editing forms, because whoever edits a form decides who is emailed people's details. Page editors can put a form on a page without it.
+- **Laravel's scheduler running** (`php artisan schedule:run` every minute), or old enquiries won't be deleted.
+- **Mail set up**, with a real `MAIL_FROM_ADDRESS`. Emails are sent while the visitor waits, so no queue worker is needed.
+- **Trusted proxies set up** if it's behind a load balancer or Cloudflare. Otherwise all visitors look like one connection and share the same limit on enquiries.
+- **Pages with a form left out of any full-page cache**, because each visitor's copy has its own security token, answers and errors.
+
+How it works:
+
+- **Emails:** each enquiry type has its own address, which editors fill in. Every enquiry is saved, but it isn't emailed to anyone while its type has no address. The Forms list shows which types those are. Replying to an email writes to the sender. If the mail server fails, the enquiry is still saved, the error is reported, and the CMS shows "Not emailed".
+- **Keeping enquiries:** each form has a number of months to keep its enquiries, 12 unless changed. A daily task deletes older ones. A form can't be deleted while it still has enquiries.
+- **Spam:** a hidden field catches bots, and each connection can send 5 enquiries every 10 minutes. No outside service is involved.
+- **Edits to a form** don't change enquiries already sent, which keep the wording people saw.
+- **JavaScript** isn't used. Questions are shown and hidden with CSS, and very old browsers show them all. Answers to questions that don't apply are ignored.
+
+To put a form in a template rather than a page, use its id or model: `<x-filament-cms::enquiry-form :form="$form" />`.
+
+Links can open a form with a type already chosen, using the type's name in lower case with hyphens: `/group-bookings?enquiry=school-visit#enquiry-form-1`, where `1` is the form's id. That stops working if the type is renamed, and falls back to the first type.
+
+A website can create a form in a seeder or migration. Give types a `key` if questions refer to them. `name` and `email` questions are needed exactly once each, and the other kinds are in `Form::KINDS`:
+
+```php
+use AdamMarshall\FilamentCms\Models\Form;
+
+Form::create([
+    'name' => 'Group and site bookings',
+    'types_label' => 'What are you planning?',
+    'types' => [
+        ['key' => 'group', 'label' => 'Group visit'], // Editors fill in the email address.
+        ['key' => 'rally', 'label' => 'Caravan rally'],
+    ],
+    'questions' => [
+        ['kind' => 'name', 'label' => 'Name'],
+        ['kind' => 'email', 'label' => 'Email'],
+        ['kind' => 'date', 'label' => 'First day', 'types' => ['rally'], 'required' => true],
+        ['kind' => 'select', 'label' => 'Journey', 'types' => ['group'], 'options' => ['Return', 'Single', 'Not sure yet']],
+        ['kind' => 'textarea', 'label' => 'Anything else?'], // Asked for every type, and marked as optional.
+    ],
+]);
+```
+
+The markup uses Tailwind like the other blocks, and has classes to style it with instead: `cms-form`, `cms-form-types`, `cms-form-type`, `cms-form-fields`, `cms-form-field` (with `data-kind` for the kind of question), `cms-form-field-invalid`, `cms-form-control`, `cms-form-checkbox`, `cms-form-optional`, `cms-form-help`, `cms-form-error`, `cms-form-problems`, `cms-form-note`, `cms-form-button` and `cms-form-sent`. For bigger changes, publish the views and edit `enquiry-form.blade.php`. The rules that hide questions are in a `<style>` tag, which uses Vite's CSP nonce if there is one.
 
 ### Admin bar
 
