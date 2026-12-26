@@ -21,7 +21,8 @@ return [
     |
     | Checked with the signed-in user's `can()` method, so they work with
     | spatie/laravel-permission or any other Gate-based authorization. If you
-    | override any of these, list all four.
+    | override any of these, list them all. Enquiries covers forms as well, and
+    | is only used if the website turns them on.
     |
     */
 
@@ -30,6 +31,7 @@ return [
         'news' => 'Manage Website News',
         'documents' => 'Manage Website Documents',
         'links' => 'Manage Website Links',
+        'enquiries' => 'Manage Website Enquiries',
     ],
 
     /*

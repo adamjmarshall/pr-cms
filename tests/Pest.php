@@ -1,10 +1,12 @@
 <?php
 
+use AdamMarshall\FilamentCms\Tests\FormsTestCase;
 use AdamMarshall\FilamentCms\Tests\TestCase;
 use AdamMarshall\FilamentCms\Tests\User;
 use Illuminate\Support\Facades\Gate;
 
-uses(TestCase::class)->in(__DIR__);
+uses(TestCase::class)->in('Feature');
+uses(FormsTestCase::class)->in('Forms');
 
 /**
  * Signs in a user holding only the given permissions.
