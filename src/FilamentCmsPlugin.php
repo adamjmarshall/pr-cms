@@ -24,6 +24,7 @@ use Filament\Contracts\Plugin;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Panel;
+use Filament\Resources\Resource as FilamentResource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Route;
 use LogicException;
@@ -43,6 +44,9 @@ class FilamentCmsPlugin implements Plugin
     protected array $previewUsing = [];
 
     protected ?Closure $pageBlocksUsing = null;
+
+    /** @var array<class-string<Model>, class-string<FilamentResource>> */
+    protected array $adminBarResources = [];
 
     protected bool $hasImageLibrary = false;
 
@@ -95,6 +99,44 @@ class FilamentCmsPlugin implements Plugin
         $this->previewUsing[NewsPost::class] = $callback;
 
         return $this;
+    }
+
+    /**
+     * Lets one of the website's own models be previewed, in the same way as for pages. Add
+     * `PreviewAction::make()` to its create and edit screens. Opening a preview needs the
+     * `viewAny` ability for the model, so it must have a policy.
+     *
+     * @template TModel of Model
+     *
+     * @param  class-string<TModel>  $model
+     * @param  ?Closure(TModel): mixed  $callback
+     */
+    public function previewUsing(string $model, ?Closure $callback): static
+    {
+        $this->previewUsing[$model] = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Adds an edit button to the admin bar for the website's own models. Their names come from
+     * the resource, and whether it's shown from the model's policy.
+     *
+     * @param  array<class-string<Model>, class-string<FilamentResource>>  $resources
+     */
+    public function adminBar(array $resources): static
+    {
+        $this->adminBarResources = $resources;
+
+        return $this;
+    }
+
+    /**
+     * @return array<class-string<Model>, class-string<FilamentResource>>
+     */
+    public function getAdminBarResources(): array
+    {
+        return $this->adminBarResources;
     }
 
     /**

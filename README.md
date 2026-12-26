@@ -81,6 +81,15 @@ Return whatever the website's own controller would, and load the same relations.
 - New images are uploaded to the disk when previewing, even if the content is never saved.
 - Previews are kept in the app's cache for an hour, and only the editor who made one can open it.
 
+A website's own models can be previewed too. Give the model a policy, add `PreviewAction::make()` to the header actions of its create and edit screens, and say how to show it:
+
+```php
+FilamentCmsPlugin::make()
+    ->previewUsing(Event::class, fn (Event $event) => view('site.event', ['event' => $event])),
+```
+
+Only the model's fillable attributes are filled in, and nothing that saving would add.
+
 ## Building the website
 
 Query the models from the app's own controllers. `published()` leaves out drafts and anything scheduled for later:
@@ -598,6 +607,13 @@ Editors who are signed in can get a bar across the top of the website, with butt
 ```
 
 `editing` is the page or news post on screen. On a list, such as the news page, pass the model's class (`NewsPost::class`) to link to that section of the CMS. Leave it empty for anything else, and only the other buttons are shown.
+
+For the website's own models, say which resource edits each one. The button is named after the resource's label and follows the model's policy:
+
+```php
+FilamentCmsPlugin::make()
+    ->adminBar([Event::class => EventResource::class]),
+```
 
 - Only people who can open the panel and manage at least one type of content see it, and only with the buttons they have permission for.
 - Copies are saved as drafts, and open ready to edit.

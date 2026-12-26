@@ -7,7 +7,10 @@ use AdamMarshall\FilamentCms\Filament\Resources\Pages\Pages\EditPage;
 use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
+use AdamMarshall\FilamentCms\Previews;
+use AdamMarshall\FilamentCms\Tests\Event;
 use AdamMarshall\FilamentCms\Tests\User;
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
@@ -181,3 +184,24 @@ test('saved content can be previewed in apps that use strict models', function (
     'page' => [EditPage::class, Page::class],
     'news post' => [EditNewsPost::class, NewsPost::class],
 ]);
+
+test('a website can preview its own models, if their policy allows it', function () {
+    signInWith();
+    $event = new class extends Event
+    {
+        protected $table = 'events';
+
+        protected $fillable = ['title'];
+    };
+    $url = Filament::getCurrentPanel()->route('filament-cms.preview', [
+        'token' => Previews::store($event::class, null, ['title' => 'Gala', 'id' => 5]),
+    ]);
+
+    $this->get($url)->assertForbidden();
+
+    Gate::define('viewAny', fn (User $user, string $model): bool => $model === $event::class);
+    $this->get($url)->assertNotFound();
+
+    FilamentCmsPlugin::get()->previewUsing($event::class, fn (Event $event): string => "Preview of {$event->title}");
+    $this->get($url)->assertOk()->assertSee('Preview of Gala');
+});

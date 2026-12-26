@@ -15,6 +15,7 @@ use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
+use Filament\Resources\Resource as FilamentResource;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
@@ -34,7 +35,7 @@ class AdminBar extends Component
     ];
 
     /**
-     * @param  Model|class-string<Model>|null  $editing  The page or post on screen, or the model a list is showing.
+     * @param  Model|class-string<Model>|null  $editing  The page, post or other content on screen, or the model a list is showing.
      */
     public function __construct(
         public Model|string|null $editing = null,
@@ -51,7 +52,7 @@ class AdminBar extends Component
 
         // Panels shared with the rest of an app may let everyone in, so being able to open it isn't enough.
         return $user !== null
-            && collect(array_keys(self::RESOURCES))->contains(fn (string $model): bool => $this->can('viewAny', $model))
+            && collect(array_keys($this->resources()))->contains(fn (string $model): bool => $this->can('viewAny', $model))
             && (! $user instanceof FilamentUser || $user->canAccessPanel($this->panel()));
     }
 
@@ -82,14 +83,15 @@ class AdminBar extends Component
                     NewsPost::class => 'news',
                     Document::class => 'documents',
                     Link::class => 'links',
+                    default => $this->resources()[$this->editing]::getPluralModelLabel(),
                 },
-                'url' => self::RESOURCES[$this->editing]::getUrl(panel: $panel),
+                'url' => $this->resources()[$this->editing]::getUrl(panel: $panel),
             ] : null;
         }
 
         return $this->can('update', $this->editing) ? [
             'label' => 'Edit '.$this->noun(),
-            'url' => self::RESOURCES[$this->editing::class]::getUrl('edit', ['record' => $this->editing], panel: $panel),
+            'url' => $this->resources()[$this->editing::class]::getUrl('edit', ['record' => $this->editing], panel: $panel),
         ] : null;
     }
 
@@ -127,7 +129,20 @@ class AdminBar extends Component
             NewsPost::class => 'post',
             Document::class => 'document',
             Link::class => 'link',
+            default => $this->resources()[$this->editing::class]::getModelLabel(),
         };
+    }
+
+    /**
+     * The package's own, and any the website has added.
+     *
+     * @return array<class-string<Model>, class-string<FilamentResource>>
+     */
+    protected function resources(): array
+    {
+        $plugin = $this->panel()?->getPlugin(FilamentCmsPlugin::make()->getId());
+
+        return [...self::RESOURCES, ...($plugin?->getAdminBarResources() ?? [])];
     }
 
     protected function can(string $ability, Model|string $model): bool

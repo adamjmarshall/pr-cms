@@ -1,13 +1,17 @@
 <?php
 
+use AdamMarshall\FilamentCms\Filament\Resources\Pages\PageResource;
+use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use AdamMarshall\FilamentCms\Models\Document;
 use AdamMarshall\FilamentCms\Models\Link;
 use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
+use AdamMarshall\FilamentCms\Tests\Event;
 use AdamMarshall\FilamentCms\Tests\User;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 
@@ -123,4 +127,18 @@ test('copying needs permission to manage that content', function () {
     $this->post("admin/pages/{$page->id}/copy")->assertForbidden();
 
     expect(Page::count())->toBe(1);
+});
+
+test('a website can add its own models', function () {
+    signInWith('Manage Website News');
+    FilamentCmsPlugin::get()->adminBar([Event::class => PageResource::class]);
+    $event = (new Event)->forceFill(['id' => 5]);
+
+    website($event)->assertDontSee('Edit');
+
+    Gate::define('viewAny', fn (User $user, mixed $model = null): bool => true);
+    Gate::define('update', fn (User $user, mixed $model = null): bool => true);
+
+    website($event)->assertSee(url('admin/pages/5/edit'))->assertSee('Edit page')->assertDontSee('Copy');
+    website(Event::class)->assertSee('href="'.url('admin/pages').'"', false)->assertSee('Edit pages');
 });
