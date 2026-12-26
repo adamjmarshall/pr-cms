@@ -4,6 +4,7 @@ namespace AdamMarshall\FilamentCms;
 
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -42,7 +43,8 @@ class Previews
 
         $record = $preview['id'] === null ? new $preview['model'] : $preview['model']::query()->find($preview['id']);
 
-        return $record?->fill($preview['attributes']);
+        // The form's state also has the ID and dates, which apps in strict mode refuse to fill.
+        return $record?->fill(Arr::only($preview['attributes'], $record->getFillable()));
     }
 
     protected static function cacheKey(string $token): string

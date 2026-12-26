@@ -3,7 +3,7 @@
 A small website CMS for [Filament](https://filamentphp.com) v5, for any front end that lives in the same Laravel app:
 
 - **Pages**, nested and built from content blocks (heading, text, image, button)
-- **News posts**, which can be drafted or scheduled
+- **News posts**, which can be drafted or scheduled, with [richer posts](#richer-news) for websites that turn them on
 - **Documents**, uploaded and grouped by category
 - **Links**
 - **Images**, in an optional [shared library](#image-library)
@@ -125,7 +125,7 @@ FilamentCmsPlugin::make()
     ]),
 ```
 
-Put the view for it at `resources/views/vendor/filament-cms/blocks/opening_times.blade.php`, named after the block. The block's fields are in `$data`. If it uses Tailwind classes, add that folder as a `@source` too. A block with no view is left off the page.
+Put the view for it at `resources/views/vendor/filament-cms/blocks/opening_times.blade.php`, named after the block. The block's fields are in `$data`. If it uses Tailwind classes, add that folder as a `@source` too. A block with no view is left off the page. News posts have the same blocks if [richer news](#richer-news) is on.
 
 ### Image library
 
@@ -198,6 +198,111 @@ JPEG, PNG and WebP images up to 10 MB and 60 megapixels can be uploaded. Smaller
 - PHP's `upload_max_filesize` and `post_max_size` must allow 10 MB.
 - Very large photos need more memory while they're resized, up to about 500 MB for 60 megapixels. The limit is raised for that moment if PHP allows it.
 - Replacing an image's file changes it everywhere it's used.
+
+### Richer news
+
+Off by default. Without it, news posts keep one text box and one photo. Turning it on is the only thing that adds these fields and the News Categories menu item:
+
+```php
+FilamentCmsPlugin::make()
+    ->imageLibrary() // Needed for lead photos.
+    ->richNews(),
+```
+
+| Post field | |
+| --- | --- |
+| Category | Required. Editors manage the list under News Categories, and can add one while writing a post. |
+| Author | One line of text, such as "Matt, Station Master at Rowsley South". |
+| Lead photo | From the [image library](#image-library), with its alt text, caption and focal point. Without the library, the ordinary photo upload stays. |
+| Story | The same blocks as pages, including the website's own. |
+| Film link | YouTube and Vimeo films can play on the page. Any other address is shown as a link. |
+| Link to another website | For a story that's somewhere else. The website should send people straight there. |
+
+There's no new permission: anyone who can manage news can manage categories and choose the lead story.
+
+#### Showing a post
+
+```blade
+<p>{{ $post->category?->label() }} @if ($post->author) by {{ $post->author }} @endif</p>
+
+<x-filament-cms::image :image="$post->leadPhoto()" figure loading="eager" />
+
+@if ($contents = $post->inThisIssue())
+    <nav aria-label="In this issue">
+        @foreach ($contents as $heading)
+            <a href="#{{ $heading['id'] }}">{{ $heading['text'] }}</a>
+        @endforeach
+    </nav>
+@endif
+
+<x-filament-cms::blocks :blocks="$post->contentBlocks()" />
+
+<x-filament-cms::film :url="$post->film_url" :title="$post->title" />
+```
+
+- **Always use `contentBlocks()`**, not `$post->content` or `$post->body`. It also works for posts written before richer news was turned on, and gives headings the IDs that `inThisIssue()` links to.
+- `inThisIssue()` is empty when there are fewer than three main headings; `inThisIssue(2)` changes that, and `headings()` always lists them all. Headings can be blocks or typed into a text block. Subheadings, and headings inside any other kind of block, aren't listed. If the website has its own copy of `blocks/heading.blade.php`, it must output `$data['id']` as the heading's `id` when it's set.
+- `leadPhoto()` is a `SelectedImage`, or null. Older posts may have an `$post->image` path instead, to use when there's no lead photo.
+- The film component shows nothing without a film. For other markup, `$post->film()` is null or has `url` and `embedUrl()`, which is null if the film can only be linked to. Posts with films: `NewsPost::query()->published()->whereNotNull('film_url')`.
+- Playing films needs `https://www.youtube-nocookie.com` and `https://player.vimeo.com` in `frame-src`, if the website has a content security policy.
+
+If `link_url` is set, link headlines to it, and redirect the post's own address too:
+
+```php
+if ($post->link_url) {
+    return redirect()->away($post->link_url);
+}
+```
+
+Previews are set up [as before](#previews). For a post with a `link_url`, show the post in the preview rather than redirecting.
+
+#### Listing posts
+
+```php
+use AdamMarshall\FilamentCms\Models\NewsCategory;
+use AdamMarshall\FilamentCms\Models\NewsPost;
+
+$lead = NewsPost::leadStory(); // Null if nothing is published.
+
+$posts = NewsPost::query()
+    ->published()
+    ->with('category')
+    ->inCategory($request->string('category')->toString()) // A slug or a category. Empty for all posts.
+    ->when($lead, fn ($query) => $query->whereKeyNot($lead->id))
+    ->latest('published_at')
+    ->paginate(10);
+
+$categories = NewsCategory::query()
+    ->whereHas('posts', fn ($query) => $query->published()) // Leaves out empty ones.
+    ->ordered()
+    ->get();
+
+$related = $post->related(); // Three posts, or pass a number.
+```
+
+- **Categories** have a `name` for lists ("Newsletters"), and `label()` for a single post ("Newsletter"). The `slug` is made when a category is created and doesn't change if it's renamed. A category can't be deleted while it has posts.
+- **The lead story** is chosen with "Make lead story" in the list of posts or while editing one, and stays until another is chosen. If none is, it's the newest published post. Choosing a draft or scheduled post keeps the current lead until that one is published. In code, use `$post->chooseAsLead()` and `$post->stopLeading()`.
+- **Related posts** are from the same category first, then the rest, newest first.
+
+#### Posts from before it was turned on
+
+Their text shows in the block editor as one text block. Saving stores it in `content`, and the original stays in `body`, unused. Editors have to choose a category the next time they save one.
+
+To create posts in code, such as an import, write to `content`:
+
+```php
+NewsPost::create([
+    'title' => 'A gala to remember',
+    'slug' => 'a-gala-to-remember',
+    'category_id' => $newsletters->id,
+    'lead_photo' => ['library_image' => $image->id, 'alt' => null, 'caption' => null],
+    'content' => [
+        ['type' => 'rich_text', 'data' => ['body' => '<p>The gala drew big crowds.</p>']],
+        ['type' => 'heading', 'data' => ['text' => 'New planters', 'level' => 'h2']],
+    ],
+    'published_at' => '2025-09-30 09:00:00',
+]);
+```
 
 ### Enquiry forms
 

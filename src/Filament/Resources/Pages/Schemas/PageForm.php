@@ -37,62 +37,7 @@ class PageForm
                     ->unique(ignoreRecord: true)
                     ->notIn(config('filament-cms.reserved_slugs'))
                     ->maxLength(255),
-                Builder::make('content')
-                    ->label('Page content')
-                    ->blocks([
-                        Block::make('heading')
-                            ->icon(Heroicon::OutlinedHashtag)
-                            ->schema([
-                                TextInput::make('text')
-                                    ->required()
-                                    ->maxLength(255),
-                                Select::make('level')
-                                    ->options(['h2' => 'Heading', 'h3' => 'Subheading'])
-                                    ->default('h2')
-                                    ->required(),
-                            ])
-                            ->columns(2),
-                        Block::make('rich_text')
-                            ->label('Text')
-                            ->icon(Heroicon::OutlinedBars3BottomLeft)
-                            ->schema([
-                                RichEditor::make('body')
-                                    ->required()
-                                    ->fileAttachmentsDisk(config('filament-cms.disk'))
-                                    ->fileAttachmentsDirectory('pages/attachments')
-                                    ->fileAttachmentsVisibility('public'),
-                            ]),
-                        Block::make('image')
-                            ->icon(Heroicon::OutlinedPhoto)
-                            ->schema([
-                                FileUpload::make('image')
-                                    ->image()
-                                    ->required()
-                                    ->disk(config('filament-cms.disk'))
-                                    ->visibility('public')
-                                    ->directory('pages'),
-                                TextInput::make('alt')
-                                    ->label('Alt text')
-                                    ->maxLength(255),
-                                TextInput::make('caption')
-                                    ->maxLength(255),
-                            ]),
-                        Block::make('button')
-                            ->icon(Heroicon::OutlinedCursorArrowRays)
-                            ->schema([
-                                TextInput::make('label')
-                                    ->required()
-                                    ->maxLength(100),
-                                TextInput::make('url')
-                                    ->url()
-                                    ->required(),
-                            ])
-                            ->columns(2),
-                        ...FilamentCmsPlugin::get()->getPageBlocks(),
-                    ])
-                    ->collapsible()
-                    ->blockNumbers(false)
-                    ->columnSpanFull(),
+                self::contentBuilder(),
                 FileUpload::make('image')
                     ->image()
                     ->disk(config('filament-cms.disk'))
@@ -109,5 +54,68 @@ class PageForm
                 DateTimePicker::make('published_at')
                     ->helperText('Leave empty to keep as a draft.'),
             ]);
+    }
+
+    /**
+     * The block editor. News posts use it too, so blocks can't assume they're on a page.
+     */
+    public static function contentBuilder(): Builder
+    {
+        return Builder::make('content')
+            ->label('Page content')
+            ->blocks([
+                Block::make('heading')
+                    ->icon(Heroicon::OutlinedHashtag)
+                    ->schema([
+                        TextInput::make('text')
+                            ->required()
+                            ->maxLength(255),
+                        Select::make('level')
+                            ->options(['h2' => 'Heading', 'h3' => 'Subheading'])
+                            ->default('h2')
+                            ->required(),
+                    ])
+                    ->columns(2),
+                Block::make('rich_text')
+                    ->label('Text')
+                    ->icon(Heroicon::OutlinedBars3BottomLeft)
+                    ->schema([
+                        RichEditor::make('body')
+                            ->required()
+                            ->fileAttachmentsDisk(config('filament-cms.disk'))
+                            ->fileAttachmentsDirectory('pages/attachments')
+                            ->fileAttachmentsVisibility('public'),
+                    ]),
+                Block::make('image')
+                    ->icon(Heroicon::OutlinedPhoto)
+                    ->schema([
+                        FileUpload::make('image')
+                            ->image()
+                            ->required()
+                            ->disk(config('filament-cms.disk'))
+                            ->visibility('public')
+                            ->directory('pages'),
+                        TextInput::make('alt')
+                            ->label('Alt text')
+                            ->maxLength(255),
+                        TextInput::make('caption')
+                            ->maxLength(255),
+                    ]),
+                Block::make('button')
+                    ->icon(Heroicon::OutlinedCursorArrowRays)
+                    ->schema([
+                        TextInput::make('label')
+                            ->required()
+                            ->maxLength(100),
+                        TextInput::make('url')
+                            ->url()
+                            ->required(),
+                    ])
+                    ->columns(2),
+                ...FilamentCmsPlugin::get()->getPageBlocks(),
+            ])
+            ->collapsible()
+            ->blockNumbers(false)
+            ->columnSpanFull();
     }
 }

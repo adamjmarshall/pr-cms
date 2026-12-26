@@ -31,7 +31,7 @@ class CopyController
         Gate::authorize('view', $record);
         Gate::authorize('create', $record::class);
 
-        $copy = $record->replicate();
+        $copy = $record->replicate(['lead_chosen_at']);
         $copy->title = Str::substr($record->title, 0, 240).' (copy)';
         $copy->slug = $this->uniqueSlug($record);
         $copy->published_at = null;

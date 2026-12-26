@@ -2,6 +2,7 @@
 
 namespace AdamMarshall\FilamentCms;
 
+use AdamMarshall\FilamentCms\Concerns\HasRichNews;
 use AdamMarshall\FilamentCms\Concerns\HasWebsiteSettings;
 use AdamMarshall\FilamentCms\Filament\Resources\Documents\DocumentResource;
 use AdamMarshall\FilamentCms\Filament\Resources\Enquiries\EnquiryResource;
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Route;
  */
 class FilamentCmsPlugin implements Plugin
 {
+    use HasRichNews;
     use HasWebsiteSettings;
 
     /** @var array<class-string<Model>, ?Closure> */
@@ -82,8 +84,9 @@ class FilamentCmsPlugin implements Plugin
     }
 
     /**
-     * Adds the website's own blocks to the page editor, after the built-in ones. Each is
-     * rendered by the view `filament-cms::blocks.{name}`, which the website provides.
+     * Adds the website's own blocks to the page editor, after the built-in ones. Rich
+     * news posts have them too. Each is rendered by the view `filament-cms::blocks.{name}`,
+     * which the website provides.
      *
      * @param  Closure(): array<Block>  $callback
      */
@@ -189,6 +192,7 @@ class FilamentCmsPlugin implements Plugin
         ]);
 
         $this->registerWebsiteSettings($panel);
+        $this->registerRichNews($panel);
 
         if ($this->hasImageLibrary) {
             $panel->resources([ImageResource::class]);

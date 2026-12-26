@@ -8,24 +8,11 @@ use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use AdamMarshall\FilamentCms\Models\NewsPost;
 use AdamMarshall\FilamentCms\Models\Page;
 use AdamMarshall\FilamentCms\Tests\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-
-/**
- * Opens the preview and returns the address the new tab goes to.
- */
-function previewUrl(Testable $form): string
-{
-    $form->mountAction('preview')->assertHasNoErrors()->assertActionNotMounted('preview');
-
-    $url = $form->effects['returns'][0];
-    expect($url)->toStartWith(url('admin/previews').'/');
-
-    return $url;
-}
 
 test('unsaved page changes can be previewed without saving them', function (?string $publishedAt) {
     signInWith('Manage Website Pages');
@@ -177,3 +164,20 @@ test('news previews need permission to manage news, not pages', function () {
     Gate::define('Manage Website Pages', fn (User $user) => true);
     $this->get($url)->assertForbidden();
 });
+
+test('saved content can be previewed in apps that use strict models', function (string $form, string $model) {
+    signInWith('Manage Website Pages', 'Manage Website News');
+    $record = $model::factory()->create();
+    Model::shouldBeStrict();
+
+    try {
+        $this->get(previewUrl(Livewire::test($form, ['record' => $record->getKey()])->fillForm(['title' => 'Unsaved title'])))
+            ->assertOk()
+            ->assertSee('Unsaved title');
+    } finally {
+        Model::shouldBeStrict(false);
+    }
+})->with([
+    'page' => [EditPage::class, Page::class],
+    'news post' => [EditNewsPost::class, NewsPost::class],
+]);
