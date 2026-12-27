@@ -456,7 +456,7 @@ How it works:
 - **Edits to a form** don't change enquiries already sent, which keep the wording people saw.
 - **JavaScript** isn't used. Questions are shown and hidden with CSS, and very old browsers show them all. Answers to questions that don't apply are ignored.
 
-To put a form in a template rather than a page, use its id or model: `<x-filament-cms::enquiry-form :form="$form" />`.
+To put a form in a template rather than a page, use its id or model: `<x-filament-cms::enquiry-form :form="$form" />`. Visitors choose the type with radio buttons, or from a drop-down list with `types-as="list"`.
 
 Links can open a form with a type already chosen, using the type's name in lower case with hyphens: `/group-bookings?enquiry=school-visit#enquiry-form-1`, where `1` is the form's id. That stops working if the type is renamed, and falls back to the first type.
 

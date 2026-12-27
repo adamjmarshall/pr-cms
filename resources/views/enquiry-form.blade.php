@@ -29,7 +29,16 @@
             </div>
         @endif
 
-        @if (count($form->types) > 1)
+        @if (count($form->types) > 1 && $typesAs === 'list')
+            <div class="cms-form-types">
+                <label for="{{ $typeListId }}" class="font-semibold">{{ $form->types_label }}</label>
+                <select id="{{ $typeListId }}" name="type" class="{{ $control }}">
+                    @foreach ($form->types as $type)
+                        <option value="{{ $type['key'] }}" id="{{ $typeIds[$type['key']] }}" @selected($type['key'] === $selected)>{{ $type['label'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @elseif (count($form->types) > 1)
             <fieldset class="cms-form-types">
                 <legend class="font-semibold">{{ $form->types_label }}</legend>
                 <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">

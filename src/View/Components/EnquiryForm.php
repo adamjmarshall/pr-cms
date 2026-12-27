@@ -22,7 +22,10 @@ class EnquiryForm extends Component
 
     public ?Form $form;
 
-    public function __construct(Form|int|string|null $form = null)
+    /**
+     * @param  string  $typesAs  How the enquiry types are shown: "radios", or "list" for a drop-down list.
+     */
+    public function __construct(Form|int|string|null $form = null, public string $typesAs = 'radios')
     {
         $this->form = $form instanceof Form ? $form : ($form ? Form::query()->find($form) : null);
     }
@@ -64,11 +67,12 @@ class EnquiryForm extends Component
             'sent' => session(self::SENT) === $this->form->id,
             'selected' => $type['key'],
             'typeIds' => $typeIds,
+            'typeListId' => "{$id}-type",
             'fields' => $fields,
             'honeypot' => self::HONEYPOT,
             'styles' => count($this->form->types) > 1 ? $this->styles($id, $fields, $typeIds->all()) : '',
             // In the order of the form, each with the field to go to.
-            'problems' => collect([['id' => $typeIds->first(), 'error' => $errors['type'] ?? null], ...$fields])
+            'problems' => collect([['id' => $this->typesAs === 'list' ? "{$id}-type" : $typeIds->first(), 'error' => $errors['type'] ?? null], ...$fields])
                 ->filter(fn (array $field): bool => $field['error'] !== null)
                 ->map(fn (array $field): array => ['id' => $field['id'], 'message' => $field['error']])
                 ->when(isset($errors['form']), fn ($problems) => $problems->push(['id' => null, 'message' => $errors['form']]))

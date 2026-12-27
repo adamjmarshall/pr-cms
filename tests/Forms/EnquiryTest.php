@@ -69,6 +69,23 @@ test('links can choose the type', function () {
         ->and($this->get('bookings?enquiry[]=x')->assertOk()->getContent())->toMatch('/value="group"[^>]*checked/');
 });
 
+test('types can be a drop-down list', function () {
+    Route::get('contact', fn () => Blade::render('<x-filament-cms::enquiry-form :form="1" types-as="list" />'))->middleware('web');
+
+    $html = $this->get('contact?enquiry=caravan-rally')->assertOk()
+        ->assertSee('<label for="enquiry-form-1-type"', false)
+        ->assertSee('<select id="enquiry-form-1-type" name="type"', false)
+        ->assertDontSee('type="radio"', false)
+        ->getContent();
+
+    // The options have the ids that the rules for hiding questions look for.
+    expect($html)->toMatch('/<option value="rally" id="enquiry-form-1-type-1"\s+selected/');
+
+    $this->from('contact')->followingRedirects()
+        ->post(route('filament-cms.forms.submit', 1), ['type' => 'unknown'])
+        ->assertSee('<a href="#enquiry-form-1-type"', false);
+});
+
 test('an enquiry is saved, emailed and confirmed', function () {
     enquire('group', groupAnswers(['journey' => 'Return', 'access' => '1', 'date' => 'ignored', 'more' => "Line one\nLine two"]))
         ->assertRedirect('bookings#enquiry-form-1');
