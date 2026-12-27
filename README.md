@@ -533,7 +533,14 @@ The first argument lists the website's menu locations, as a key for templates an
 - A menu nobody has filled in is empty. A location the plugin doesn't list throws an exception.
 - Each call queries the database, so keep the result if a layout uses a menu twice.
 
-This is separate from the `show_in_menu` field on pages, which is for websites that build a menu from the page tree. It still works, and has no effect on these menus.
+This is separate from the `show_in_menu` field on pages, which is for websites that build a menu from the page tree. It still works, and has no effect on these menus. If the website doesn't use it, take its switch off the page form and its column off the page list:
+
+```php
+FilamentCmsPlugin::make()
+    ->hideShowInMenu(),
+```
+
+Nothing stored changes: pages keep the value they have, and new ones are saved with it on.
 
 #### Site details
 

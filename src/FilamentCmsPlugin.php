@@ -48,6 +48,8 @@ class FilamentCmsPlugin implements Plugin
     /** @var array<class-string<Model>, class-string<FilamentResource>> */
     protected array $adminBarResources = [];
 
+    protected bool $hidesShowInMenu = false;
+
     protected bool $hasImageLibrary = false;
 
     /** @var array<class-string<Model>> */
@@ -164,6 +166,22 @@ class FilamentCmsPlugin implements Plugin
             ...($this->hasForms ? [EnquiryFormBlock::make()] : []),
             ...($this->pageBlocksUsing ? ($this->pageBlocksUsing)() : []),
         ];
+    }
+
+    /**
+     * Takes "Show in menu" off the page form and list, for websites that don't build a menu from
+     * the page tree. Pages keep the value they have, and new ones get the default.
+     */
+    public function hideShowInMenu(bool $condition = true): static
+    {
+        $this->hidesShowInMenu = $condition;
+
+        return $this;
+    }
+
+    public function hidesShowInMenu(): bool
+    {
+        return $this->hidesShowInMenu;
     }
 
     /**

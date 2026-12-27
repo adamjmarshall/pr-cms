@@ -2,6 +2,7 @@
 
 namespace AdamMarshall\FilamentCms\Filament\Resources\Pages\Tables;
 
+use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -21,7 +22,8 @@ class PagesTable
                 TextColumn::make('slug')
                     ->searchable(),
                 IconColumn::make('show_in_menu')
-                    ->boolean(),
+                    ->boolean()
+                    ->hidden(fn (): bool => FilamentCmsPlugin::get()->hidesShowInMenu()),
                 TextColumn::make('published_at')
                     ->dateTime()
                     ->placeholder('Draft')

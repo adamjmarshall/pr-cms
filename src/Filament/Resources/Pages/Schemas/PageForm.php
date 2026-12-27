@@ -3,6 +3,7 @@
 namespace AdamMarshall\FilamentCms\Filament\Resources\Pages\Schemas;
 
 use AdamMarshall\FilamentCms\Filament\Forms\ContentBuilder;
+use AdamMarshall\FilamentCms\FilamentCmsPlugin;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -42,7 +43,8 @@ class PageForm
                 TextInput::make('meta_description')
                     ->maxLength(255),
                 Toggle::make('show_in_menu')
-                    ->default(true),
+                    ->default(true)
+                    ->hidden(fn (): bool => FilamentCmsPlugin::get()->hidesShowInMenu()),
                 TextInput::make('sort_order')
                     ->required()
                     ->numeric()
